@@ -44,12 +44,18 @@
   .nav-btn:hover { background: var(--accent-soft); }
   .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .nav-btn .count { margin-left: auto; font-size: 12px; color: var(--text-dim); }
-  .nav-btn .del-list {
-    margin-left: 6px; display:none; border:none; background:none; cursor:pointer;
+  .proj-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex: none;
+    display: inline-block;
+  }
+  .nav-btn .proj-action {
+    margin-left: 4px; display:none; border:none; background:none; cursor:pointer;
     color: var(--text-dim); font-size: 13px; padding: 0 2px;
   }
-  .nav-btn:hover .del-list { display:inline; }
-  .nav-btn:hover .del-list:hover { color: var(--danger); }
+  .nav-btn .proj-action + .proj-action { margin-left: 0; }
+  .nav-btn:hover .proj-action { display:inline; }
+  .nav-btn:hover .proj-action:hover { color: var(--text); }
+  .nav-btn:hover .proj-action.del:hover { color: var(--danger); }
   .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
     color: var(--text-dim); padding: 16px 12px 6px; }
   #newListBtn { color: var(--accent); }
@@ -191,6 +197,11 @@
   .cal-chip.c-p1 { background: #d97706; color: #fff; }
   .cal-chip.c-p2 { background: #dc2626; color: #fff; }
   .cal-chip.dragging { opacity: .4; }
+  .chip-proj-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 6px; vertical-align: baseline; border: 1px solid rgba(255,255,255,.5);
+  }
+  .mchip.dragging { opacity: .4; }
   .cal-chip.done { text-decoration: line-through; opacity: .5; }
 
   .month-grid {
@@ -278,6 +289,12 @@
     background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
   }
   dialog textarea { resize: vertical; min-height: 70px; }
+  .color-picker { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .color-swatch {
+    width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; padding: 0;
+  }
+  .color-swatch.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
   .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
   .dialog-btns button {
     padding: 8px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 1px solid var(--border);
