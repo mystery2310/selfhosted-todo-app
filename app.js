@@ -1,0 +1,502 @@
+// ---------- State ----------
+const STORAGE_KEY = "todo-prototyp-v1";
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ---------- Datum-Helper (lokal, kein UTC-Versatz) ----------
+function fmtLocal(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function todayStr() { return fmtLocal(new Date()); }
+function parseISO(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function startOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTH_SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
+  "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
+
+function seedState() {
+  const t = todayStr();
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0,10);
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0,10);
+  const lists = [
+    { id: "l1", name: "Privat" },
+    { id: "l2", name: "Arbeit" },
+  ];
+  const tasks = [
+    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false },
+    { id: uid(), title: "Einkaufsliste machen", desc: "", listId: "l1", due: tomorrow, priority: 1, done: false },
+    { id: uid(), title: "Wochenreport schreiben", desc: "Kurze Zusammenfassung der Fortschritte.", listId: "l2", due: t, priority: 2, done: false },
+    { id: uid(), title: "Steuerunterlagen sortieren", desc: "", listId: "l1", due: yesterday, priority: 1, done: false },
+    { id: uid(), title: "Git-Repo für die App anlegen", desc: "", listId: "l2", due: null, priority: 0, done: true },
+  ];
+  tasks.forEach((task, i) => task.order = i);
+  return { lists, tasks, view: "all", filter: "open", mode: "list", calView: "week", calAnchor: t };
+}
+
+let state;
+try {
+  state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seedState();
+} catch { state = seedState(); }
+state.mode = state.mode || "list";
+state.calView = state.calView || "week";
+state.calAnchor = state.calAnchor || todayStr();
+state.noDateOpen = !!state.noDateOpen;
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+let searchQuery = "";
+let dragId = null;
+let editingId = null;
+
+// ---------- View helpers ----------
+const $ = sel => document.querySelector(sel);
+
+function isInView(task, listId) {
+  if (state.view === "all") return true;
+  if (state.view === "today") return task.due === todayStr();
+  if (state.view === "overdue") return task.due && task.due < todayStr();
+  return task.listId === listId; // custom list
+}
+
+function visibleTasks() {
+  let list;
+  switch (state.filter) {
+    case "open": list = state.tasks.filter(t => !t.done); break;
+    case "done": list = state.tasks.filter(t => t.done); break;
+    default: list = state.tasks.slice();
+  }
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    list = list.filter(t =>
+      t.title.toLowerCase().includes(q) || (t.desc || "").toLowerCase().includes(q));
+  }
+  return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+function render() {
+  const listMode = state.mode === "list";
+  $("#listToolbar").style.display = listMode ? "flex" : "none";
+  $("#calBar").style.display = listMode ? "none" : "flex";
+  $("#taskList").style.display = listMode ? "block" : "none";
+  $("#calWrap").style.display = listMode ? "none" : "flex";
+  $("#modeListBtn").classList.toggle("active", listMode);
+  $("#modeCalBtn").classList.toggle("active", !listMode);
+  renderSidebar();
+  if (listMode) renderListBody(); else renderCalendar();
+}
+
+function renderSidebar() {
+  const open = state.tasks.filter(t => !t.done);
+  $("#countAll").textContent = open.length || "";
+  $("#countToday").textContent = open.filter(t => t.due === todayStr()).length || "";
+  $("#countOverdue").textContent = open.filter(t => t.due && t.due < todayStr()).length || "";
+
+  // list nav
+  const nav = $("#listNav");
+  nav.innerHTML = "";
+  state.lists.forEach(l => {
+    const btn = document.createElement("button");
+    btn.className = "nav-btn" + (state.mode === "list" && state.view === l.id ? " active" : "");
+    const c = open.filter(t => t.listId === l.id).length;
+    btn.innerHTML = `<span class="label-text"></span><span class="count">${c || ""}</span>`;
+    btn.children[0].textContent = l.name;
+    const del = document.createElement("button");
+    del.className = "del-list"; del.textContent = "✕"; del.title = "Liste löschen";
+    del.onclick = e => { e.stopPropagation(); deleteList(l.id); };
+    btn.appendChild(del);
+    btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
+    nav.appendChild(btn);
+  });
+
+  // active nav (built-ins)
+  document.querySelectorAll("[data-view]").forEach(b =>
+    b.classList.toggle("active", state.mode === "list" && b.dataset.view === state.view));
+
+  // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
+  if (state.mode === "list") {
+    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig" };
+    const t = state.view.startsWith("l") && state.lists.find(l => l.id === state.view);
+    $("#viewTitle").childNodes[0].textContent = t ? t.name : titles[state.view] || "Alle Aufgaben";
+  }
+}
+
+function renderListBody() {
+  // filter chips
+  document.querySelectorAll("[data-filter]").forEach(b =>
+    b.classList.toggle("active", b.dataset.filter === state.filter));
+
+  // tasks
+  const wrap = $("#taskList");
+  wrap.innerHTML = "";
+  const tasks = visibleTasks().filter(task => isInView(task));
+
+  if (!tasks.length) {
+    wrap.innerHTML = `<div class="empty">Nichts zu sehen.</div>`;
+  }
+  tasks.forEach(task => wrap.appendChild(taskEl(task)));
+}
+
+// ---------- Kalender ----------
+function renderCalendar() {
+  const anchor = parseISO(state.calAnchor);
+
+  // Titel
+  let title;
+  if (state.calView === "agenda") {
+    title = "Agenda";
+  } else if (state.calView === "week") {
+    const start = startOfWeek(anchor);
+    const end = addDays(start, 6);
+    title = start.getDate() + ". " + MONTH_SHORT[start.getMonth()] + " – " +
+            end.getDate() + ". " + MONTH_SHORT[end.getMonth()] + " " + end.getFullYear();
+  } else {
+    title = MONTH_NAMES[anchor.getMonth()] + " " + anchor.getFullYear();
+  }
+  $("#viewTitle").childNodes[0].textContent = title;
+  $("#calWeekBtn").classList.toggle("active", state.calView === "week");
+  $("#calMonthBtn").classList.toggle("active", state.calView === "month");
+  $("#calAgendaBtn").classList.toggle("active", state.calView === "agenda");
+
+  const wrap = $("#calWrap");
+  wrap.innerHTML = "";
+  const main = document.createElement("div");
+  main.className = "cal-main";
+  if (state.calView === "week") main.appendChild(buildWeekView());
+  else if (state.calView === "month") main.appendChild(buildMonthView());
+  else main.appendChild(buildAgendaView());
+  wrap.appendChild(main);
+
+  // "Ohne Datum"-Panel rechts (analog Todoist), per Toolbar-Button schaltbar
+  const undated = calTasks().filter(t => !t.due);
+  const noDateBtn = $("#noDateBtn");
+  noDateBtn.textContent = "Ohne Datum" + (undated.length ? " (" + undated.length + ")" : "");
+  noDateBtn.classList.toggle("active", !!state.noDateOpen);
+  if (state.noDateOpen) {
+    const panel = document.createElement("div");
+    panel.className = "nodate-panel";
+    const h = document.createElement("h3");
+    h.textContent = "Ohne Datum";
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.textContent = "Auf einen Tag ziehen, um ein Datum zuzuweisen.";
+    panel.append(h, hint);
+    undated.forEach(t => panel.appendChild(calChip(t)));
+    if (!undated.length) {
+      const e2 = document.createElement("div");
+      e2.className = "hint";
+      e2.textContent = "Keine Aufgaben ohne Datum.";
+      panel.appendChild(e2);
+    }
+    panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("drag-over"); });
+    panel.addEventListener("dragleave", () => panel.classList.remove("drag-over"));
+    panel.addEventListener("drop", e => {
+      e.preventDefault(); panel.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (t && dragId) { t.due = null; save(); render(); }
+    });
+    wrap.appendChild(panel);
+  }
+}
+
+// Aufgaben für den Kalender (Suche wirkt auch hier; erledigte bleiben sichtbar)
+function calTasks() {
+  let list = state.tasks;
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    list = list.filter(t =>
+      t.title.toLowerCase().includes(q) || (t.desc || "").toLowerCase().includes(q));
+  }
+  return list;
+}
+
+// Schnell-Hinzufügen mit Datum vorbelegt (analog Todoist: Tag anklicken)
+function quickAdd(iso) {
+  $("#newDue").value = iso;
+  $("#newTitle").focus();
+}
+
+function calChip(task) {
+  const el = document.createElement("div");
+  el.className = "cal-chip c-p" + task.priority + (task.done ? " done" : "");
+  el.draggable = true;
+  el.textContent = task.title;
+  const ln = state.lists.find(l => l.id === task.listId);
+  el.title = [ln ? ln.name : "",
+    task.priority === 2 ? "Dringend" : task.priority === 1 ? "Wichtig" : ""]
+    .filter(Boolean).join(" · ") || task.title;
+  el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
+  el.addEventListener("click", () => { task.done = !task.done; save(); render(); });
+  el.addEventListener("dblclick", () => openEdit(task.id));
+  return el;
+}
+
+function buildWeekView() {
+  const frag = document.createElement("div");
+  const anchor = parseISO(state.calAnchor);
+  const start = startOfWeek(anchor);
+  const today = todayStr();
+  const tasks = calTasks();
+
+  // Wochengrid: 7 durchgängige Tagesspalten
+  const grid = document.createElement("div");
+  grid.className = "week-grid";
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(start, i);
+    const iso = fmtLocal(day);
+    const col = document.createElement("div");
+    col.className = "week-col" + (iso === today ? " today" : "");
+
+    const head = document.createElement("div");
+    head.className = "week-head";
+    const add = document.createElement("button");
+    add.className = "week-add"; add.textContent = "+";
+    add.title = "Aufgabe an diesem Tag anlegen";
+    add.addEventListener("click", () => quickAdd(iso));
+    const dn = document.createElement("span");
+    dn.className = "dname";
+    dn.textContent = DAY_NAMES[i];
+    const dnum = document.createElement("span");
+    dnum.className = "dnum";
+    dnum.textContent = day.getDate();
+    head.append(add, dn, dnum);
+
+    const body = document.createElement("div");
+    body.className = "week-body";
+    tasks.filter(t => t.due === iso).forEach(t => body.appendChild(calChip(t)));
+
+    col.append(head, body);
+
+    // Drop auf Tag → Fälligkeit verschieben
+    col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+    col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+    col.addEventListener("drop", e => {
+      e.preventDefault(); col.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (t && dragId) { t.due = iso; save(); render(); }
+    });
+
+    grid.appendChild(col);
+  }
+  frag.appendChild(grid);
+  return frag;
+}
+
+function buildMonthView() {
+  const anchor = parseISO(state.calAnchor);
+  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const start = startOfWeek(first);
+  const today = todayStr();
+
+  const grid = document.createElement("div");
+  grid.className = "month-grid";
+  DAY_NAMES.forEach(n => {
+    const h = document.createElement("div");
+    h.className = "month-head-cell";
+    h.textContent = n;
+    grid.appendChild(h);
+  });
+
+  for (let i = 0; i < 42; i++) {
+    const day = addDays(start, i);
+    const iso = fmtLocal(day);
+    const cell = document.createElement("div");
+    cell.className = "month-cell" +
+      (day.getMonth() !== anchor.getMonth() ? " other" : "") +
+      (iso === today ? " today" : "");
+
+    const numRow = document.createElement("div");
+    numRow.className = "mnum-row";
+    const num = document.createElement("div");
+    num.className = "mnum";
+    num.textContent = day.getDate();
+    const add = document.createElement("button");
+    add.className = "month-add"; add.textContent = "+";
+    add.title = "Aufgabe an diesem Tag anlegen";
+    add.addEventListener("click", e => { e.stopPropagation(); quickAdd(iso); });
+    numRow.append(num, add);
+    cell.appendChild(numRow);
+
+    const dayTasks = calTasks().filter(t => t.due === iso);
+    dayTasks.slice(0, 3).forEach(t => {
+      const ch = document.createElement("div");
+      ch.className = "mchip" + (t.done ? " done" : "") +
+        (t.priority === 2 ? " p2" : t.priority === 1 ? " p1" : "");
+      ch.textContent = t.title;
+      ch.draggable = true;
+      ch.addEventListener("dragstart", () => { dragId = t.id; });
+      cell.appendChild(ch);
+    });
+    if (dayTasks.length > 3) {
+      const m = document.createElement("div");
+      m.className = "more";
+      m.textContent = "+" + (dayTasks.length - 3) + " weitere";
+      cell.appendChild(m);
+    }
+
+    // Klick auf Tag → Wechsel in die Wochenansicht dieser Woche
+    cell.onclick = () => { state.calView = "week"; state.calAnchor = iso; save(); render(); };
+    // Drop → Fälligkeit verschieben
+    cell.addEventListener("dragover", e => { e.preventDefault(); cell.classList.add("drag-over"); });
+    cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
+    cell.addEventListener("drop", e => {
+      e.preventDefault(); cell.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (t && dragId) { t.due = iso; save(); render(); }
+    });
+
+    grid.appendChild(cell);
+  }
+  return grid;
+}
+
+function shiftCal(dir) {
+  const d = parseISO(state.calAnchor);
+  if (state.calView === "week") {
+    d.setDate(d.getDate() + dir * 7);
+  } else {
+    d.setDate(1);
+    d.setMonth(d.getMonth() + dir);
+  }
+  state.calAnchor = fmtLocal(d);
+  save(); render();
+}
+
+// ---------- Agenda (Todoist-artig: alles Tageweise aufgelistet) ----------
+function buildAgendaView() {
+  const wrap = document.createElement("div");
+  wrap.className = "agenda";
+  const t = todayStr();
+
+  const groups = {};
+  calTasks().filter(x => x.due).forEach(x => {
+    (groups[x.due] = groups[x.due] || []).push(x);
+  });
+  const keys = Object.keys(groups).sort();
+
+  keys.forEach(iso => {
+    const d = parseISO(iso);
+    const dayDiv = document.createElement("div");
+    const head = document.createElement("div");
+    head.className = "agenda-date";
+    head.textContent = DAY_NAMES[(d.getDay() + 6) % 7] + ", " +
+      d.getDate() + ". " + MONTH_NAMES[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
+    if (iso === t || iso < t) {
+      const pill = document.createElement("span");
+      pill.className = "pill" + (iso < t ? " overdue" : "");
+      pill.textContent = iso === t ? "Heute" : "Überfällig";
+      head.appendChild(pill);
+    }
+    dayDiv.appendChild(head);
+
+    groups[iso].forEach(x => {
+      const row = document.createElement("div");
+      row.className = "agenda-item" + (x.done ? " done" : "");
+      row.title = "Klick: erledigen · Doppelklick: bearbeiten";
+      const dot = document.createElement("span");
+      dot.className = "dot" + (x.priority === 2 ? " p2" : x.priority === 1 ? " p1" : "");
+      const span = document.createElement("span");
+      span.className = "atitle"; span.textContent = x.title;
+      row.append(dot, span);
+      const ln = state.lists.find(l => l.id === x.listId);
+      if (ln) {
+        const tag = document.createElement("span");
+        tag.className = "alist"; tag.textContent = ln.name;
+        row.appendChild(tag);
+      }
+      row.addEventListener("click", () => { x.done = !x.done; save(); render(); });
+      row.addEventListener("dblclick", () => openEdit(x.id));
+      dayDiv.appendChild(row);
+    });
+    wrap.appendChild(dayDiv);
+  });
+
+  if (!keys.length) wrap.innerHTML = '<div class="empty">Keine Aufgaben mit Fälligkeitsdatum.</div>';
+  return wrap;
+}
+
+function taskEl(task) {
+  const el = document.createElement("div");
+  el.className = "task" + (task.done ? " done" : "");
+  el.draggable = true;
+  el.dataset.id = task.id;
+
+  const grip = document.createElement("span");
+  grip.className = "grip"; grip.textContent = "⠿";
+
+  const check = document.createElement("button");
+  check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
+  check.onclick = () => { task.done = !task.done; save(); render(); };
+
+  const body = document.createElement("div");
+  body.className = "task-body";
+  const title = document.createElement("div");
+  title.className = "task-title"; title.textContent = task.title;
+  body.appendChild(title);
+  if (task.desc) {
+    const d = document.createElement("div");
+    d.className = "task-desc"; d.textContent = task.desc;
+    body.appendChild(d);
+  }
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  if (task.priority > 0) {
+    const p = document.createElement("span");
+    p.className = "tag prio-" + task.priority;
+    p.textContent = task.priority === 1 ? "Wichtig" : "Dringend";
+    meta.appendChild(p);
+  }
+  if (task.due) {
+    const d = document.createElement("span");
+    const overdue = !task.done && task.due < todayStr();
+    d.className = "tag due" + (overdue ? " overdue" : "");
+    d.textContent = task.due;
+    meta.appendChild(d);
+  }
+  const listName = state.lists.find(l => l.id === task.listId);
+  if (listName) {
+    const l = document.createElement("span");
+    l.className = "tag"; l.style.cssText = "background:var(--bg);color:var(--text-dim)";
+    l.textContent = listName.name;
+    meta.appendChild(l);
+  }
+  if (meta.children.length) body.appendChild(meta);
+
+  const actions = document.createElement("div");
+  actions.className = "task-actions";
+  const editBtn = document.createElement("button");
+  editBtn.textContent = "✎"; editBtn.title = "Bearbeiten";
+  editBtn.onclick = () => openEdit(task.id);
+  const delBtn = document.createElement("button");
+  delBtn.className = "del"; delBtn.textContent = "×"; delBtn.title = "Löschen";
+  delBtn.onclick = () => { state.tasks = state.tasks.filter(t => t.id !== task.id); save(); render(); };
+  actions.append(editBtn, delBtn);
+
+  el.append(grip, check, body, actions);
+
+  // drag & drop
+  el.addEventListener("dragstart", e => { dragId = task.id; el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging");
+    document.querySelectorAll(".drag-over").forEach(x => x.classList.remove("drag-over")); });
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("drag-over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+  el.addEventListener("drop", e => {
+    e.preventDefault();
+    el.classList.remove("drag-over");
+    if (!dragId || dragId === task.id) return;
+    const all = state.tasks.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const moved = all.find(t => t.id === dragId);
+    const target = all.find(t => t.id === task.id);
+    all.splice(all.indexOf(moved), 1);
+    all.splice(all.indexOf(target), 0, moved);
+    all.forEach((t, i) => t.order = i);
+    save(); render();
+  });
+
+  // double-click zum Bearbeiten
+  el.addEventListener("dblclick", () => openEdit(task.id));
+  return el;
+}
