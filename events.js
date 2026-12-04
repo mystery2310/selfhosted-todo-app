@@ -1,6 +1,6 @@
-// ---------- Lists ----------
+// ---------- Projekte ----------
 function deleteList(id) {
-  if (!confirm("Liste löschen? Die Aufgaben darin bleiben erhalten (ohne Liste).")) return;
+  if (!confirm("Projekt löschen? Die Aufgaben darin bleiben erhalten (ohne Projekt).")) return;
   state.lists = state.lists.filter(l => l.id !== id);
   state.tasks.forEach(t => { if (t.listId === id) t.listId = null; });
   if (state.view === id) state.view = "all";
@@ -17,7 +17,7 @@ $("#addForm").addEventListener("submit", e => {
     id: uid(),
     title,
     desc: $("#newDesc").value.trim(),
-    listId: state.view.startsWith("l") && state.lists.find(l => l.id === state.view) ? state.view : null,
+    listId: state.lists.some(l => l.id === state.view) ? state.view : null,
     due: $("#newDue").value || (state.mode === "calendar" ? state.calAnchor : null),
     priority: parseInt($("#newPriority").value, 10) || 0,
     done: false,
@@ -39,7 +39,7 @@ function openEdit(id) {
   $("#editDue").value = task.due || "";
   $("#editPriority").value = String(task.priority);
   const sel = $("#editList");
-  sel.innerHTML = '<option value="">— Keine Liste —</option>' +
+  sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}" ${task.listId === l.id ? "selected" : ""}>${l.name}</option>`).join("");
   $("#editDialog").showModal();
 }
@@ -61,12 +61,46 @@ $("#editDelete").onclick = () => {
   save(); $("#editDialog").close(); render();
 };
 
-// ---------- New list dialog ----------
-$("#newListBtn").onclick = () => { $("#listNameInput").value = ""; $("#listDialog").showModal(); };
+// ---------- Neues/bearbeitetes Projekt Dialog ----------
+let editingListId = null;
+
+function openListDialog(id) {
+  editingListId = id || null;
+  const p = editingListId && state.lists.find(x => x.id === editingListId);
+  $("#listDialogTitle").textContent = p ? "Projekt bearbeiten" : "Neues Projekt";
+  $("#listSave").textContent = p ? "Speichern" : "Anlegen";
+  $("#listNameInput").value = p ? p.name : "";
+  const swatches = document.querySelectorAll("#colorPicker .color-swatch");
+  const wanted = p ? p.color : swatches[4].dataset.color; // neu: Blau vorbelegt
+  let matched = false;
+  swatches.forEach(s => {
+    const sel = s.dataset.color === wanted;
+    if (sel) matched = true;
+    s.classList.toggle("selected", sel);
+  });
+  if (!matched) swatches[0].classList.add("selected");
+  $("#listDialog").showModal();
+}
+
+$("#newListBtn").onclick = () => openListDialog(null);
+$("#colorPicker").addEventListener("click", e => {
+  const s = e.target.closest(".color-swatch");
+  if (!s) return;
+  document.querySelectorAll("#colorPicker .color-swatch").forEach(x => x.classList.remove("selected"));
+  s.classList.add("selected");
+});
 $("#listSave").onclick = () => {
   const name = $("#listNameInput").value.trim();
   if (!name) return;
-  state.lists.push({ id: uid(), name });
+  const sel = document.querySelector("#colorPicker .color-swatch.selected");
+  const color = sel ? sel.dataset.color : "#64748b";
+  if (editingListId) {
+    const p = state.lists.find(x => x.id === editingListId);
+    if (p) { p.name = name; p.color = color; }
+  } else {
+    state.lists.push({ id: uid(), name, color });
+  }
+  editingListId = null;
   save(); $("#listDialog").close(); render();
 };
 $("#listCancel").onclick = () => $("#listDialog").close();

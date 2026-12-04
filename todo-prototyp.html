@@ -24,11 +24,11 @@
     <span class="count" id="countOverdue"></span>
   </button>
 
-  <div class="section-label">Listen</div>
+  <div class="section-label">Projekte</div>
   <div id="listNav"></div>
-  <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neue Liste</span></button>
+  <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neues Projekt</span></button>
 
-  <footer>Prototyp v0.5<br>Daten: localStorage</footer>
+  <footer>Prototyp v0.6<br>Daten: localStorage</footer>
 </aside>
 
 <main>
@@ -87,7 +87,7 @@
   <input id="editTitle" type="text">
   <label>Notiz</label>
   <textarea id="editDesc"></textarea>
-  <label>Liste</label>
+  <label>Projekt</label>
   <select id="editList"></select>
   <label>Fällig am</label>
   <input id="editDue" type="date">
@@ -104,11 +104,21 @@
   </div>
 </dialog>
 
-<!-- Neue Liste Dialog -->
+<!-- Neues/bearbeitetes Projekt Dialog -->
 <dialog id="listDialog">
-  <h2>Neue Liste</h2>
+  <h2 id="listDialogTitle">Neues Projekt</h2>
   <label>Name</label>
   <input id="listNameInput" type="text" placeholder="z. B. Arbeit, Einkaufen…">
+  <label>Farbe</label>
+  <div id="colorPicker" class="color-picker">
+    <button type="button" class="color-swatch" data-color="#64748b" style="background:#64748b" title="Grau"></button>
+    <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626" title="Rot"></button>
+    <button type="button" class="color-swatch" data-color="#d97706" style="background:#d97706" title="Orange"></button>
+    <button type="button" class="color-swatch" data-color="#16a34a" style="background:#16a34a" title="Grün"></button>
+    <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb" title="Blau"></button>
+    <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" title="Violett"></button>
+    <button type="button" class="color-swatch" data-color="#db2777" style="background:#db2777" title="Pink"></button>
+  </div>
   <div class="dialog-btns">
     <button type="button" id="listCancel">Abbrechen</button>
     <button type="button" class="primary" id="listSave">Anlegen</button>
