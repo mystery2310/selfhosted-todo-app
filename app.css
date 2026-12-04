@@ -1,0 +1,294 @@
+  :root {
+    --bg: #f4f4f5;
+    --panel: #ffffff;
+    --border: #e4e4e7;
+    --text: #18181b;
+    --text-dim: #71717a;
+    --accent: #4f46e5;
+    --accent-soft: #eef2ff;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --green: #10b981;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.05);
+  }
+  [data-theme="dark"] {
+    --bg: #18181b;
+    --panel: #212126;
+    --border: #333338;
+    --text: #f4f4f5;
+    --text-dim: #a1a1aa;
+    --accent: #818cf8;
+    --accent-soft: #2a2a45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; display: flex; overflow: hidden;
+  }
+
+  /* ---------- Sidebar ---------- */
+  aside {
+    width: 240px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 16px 10px; gap: 4px;
+  }
+  .logo { font-weight: 700; font-size: 18px; padding: 4px 12px 16px; display:flex; align-items:center; gap:8px; }
+  .logo span { background: var(--accent); color:#fff; width:28px; height:28px; border-radius:8px;
+    display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
+  .nav-btn {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+    border: none; background: none; color: var(--text); font-size: 14px; cursor: pointer;
+    text-align: left; width: 100%;
+  }
+  .nav-btn:hover { background: var(--accent-soft); }
+  .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-btn .count { margin-left: auto; font-size: 12px; color: var(--text-dim); }
+  .nav-btn .del-list {
+    margin-left: 6px; display:none; border:none; background:none; cursor:pointer;
+    color: var(--text-dim); font-size: 13px; padding: 0 2px;
+  }
+  .nav-btn:hover .del-list { display:inline; }
+  .nav-btn:hover .del-list:hover { color: var(--danger); }
+  .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--text-dim); padding: 16px 12px 6px; }
+  #newListBtn { color: var(--accent); }
+  aside footer { margin-top: auto; padding: 10px 12px; font-size: 12px; color: var(--text-dim);
+    border-top: 1px solid var(--border); }
+
+  /* ---------- Main ---------- */
+  main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  header {
+    padding: 18px 28px 14px; display: flex; align-items: center; gap: 14px;
+    border-bottom: 1px solid var(--border); background: var(--panel);
+  }
+  header h1 { font-size: 20px; font-weight: 700; flex: 1; }
+  header h1 small { display:block; font-size: 12px; color: var(--text-dim); font-weight: 400; }
+  .search {
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); font-size: 13px; width: 220px; outline: none;
+  }
+  .search:focus { border-color: var(--accent); }
+  .icon-btn {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
+    width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 15px;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .toolbar {
+    display: flex; gap: 8px; padding: 12px 28px; align-items: center; font-size: 13px;
+  }
+  .chip {
+    padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text-dim); cursor: pointer; font-size: 13px;
+  }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .toolbar .spacer { flex: 1; }
+  .sort-hint { color: var(--text-dim); font-size: 12px; }
+
+  /* ---------- Task list ---------- */
+  #taskList { flex: 1; overflow-y: auto; padding: 4px 28px 100px; }
+  .task {
+    display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    margin-bottom: 8px; box-shadow: var(--shadow); cursor: grab;
+    transition: opacity .15s, transform .15s;
+  }
+  .task.dragging { opacity: .4; }
+  .task.drag-over { border-color: var(--accent); border-style: dashed; }
+  .task .grip { color: var(--text-dim); cursor: grab; padding-top: 2px; user-select:none; }
+  .check {
+    width: 20px; height: 20px; min-width: 20px; border-radius: 50%; border: 2px solid var(--text-dim);
+    background: none; cursor: pointer; margin-top: 2px; position: relative;
+  }
+  .check:hover { border-color: var(--accent); }
+  .task.done .check { background: var(--green); border-color: var(--green); }
+  .task.done .check::after {
+    content: ""; position: absolute; left: 5px; top: 1px; width: 5px; height: 9px;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 15px; font-weight: 500; word-break: break-word; }
+  .task.done .task-title { text-decoration: line-through; color: var(--text-dim); }
+  .task-desc { font-size: 13px; color: var(--text-dim); margin-top: 3px; white-space: pre-wrap; }
+  .meta { display: flex; gap: 8px; margin-top: 7px; flex-wrap: wrap; align-items: center; }
+  .tag {
+    font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 600;
+  }
+  .tag.prio-1 { background: var(--bg); color: var(--text-dim); }
+  .tag.prio-2 { background: transparent; color: var(--danger); font-weight: 700; }
+  .tag.due { background: var(--bg); color: var(--text-dim); }
+  .tag.due.overdue { background: transparent; color: var(--danger); }
+  .task-actions { display:flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+  .task:hover .task-actions { opacity: 1; }
+  .task-actions button {
+    border: none; background: none; color: var(--text-dim); cursor: pointer;
+    font-size: 14px; padding: 4px 6px; border-radius: 6px;
+  }
+  .task-actions button:hover { background: var(--accent-soft); color: var(--accent); }
+  .task-actions button.del:hover { background: #fee2e2; color: var(--danger); }
+
+  .empty {
+    text-align: center; padding: 70px 20px; color: var(--text-dim); font-size: 14px;
+  }
+
+  /* ---------- Kalender ---------- */
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button {
+    border: none; background: var(--panel); color: var(--text-dim);
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.active { background: var(--accent); color: #fff; }
+  #calWrap { flex: 1; overflow: hidden; padding: 14px 28px 20px; display: flex; gap: 14px; min-height: 0; }
+  .cal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
+
+  /* "Ohne Datum"-Panel rechts wie bei Todoist */
+  .nodate-panel {
+    width: 250px; flex-shrink: 0; background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px; align-content: start;
+  }
+  .nodate-panel.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+  .nodate-panel h3 { font-size: 12px; color: var(--text); font-weight: 700; }
+  .nodate-panel .hint { font-size: 11px; color: var(--text-dim); margin-top: -4px; margin-bottom: 4px; }
+
+  /* Todoist-style: durchgängiges Raster statt Einzelkarten */
+  .week-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+    background: var(--border); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; flex: 1; min-height: 340px;
+  }
+  .week-col { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .week-col.drag-over { background: var(--accent-soft); }
+  .week-head {
+    padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    border-bottom: 1px solid var(--border); position: relative;
+  }
+  .week-head .dname { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .week-head .dnum {
+    font-size: 13px; font-weight: 600; width: 26px; height: 26px;
+    display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  }
+  .week-col.today .week-head .dname { color: var(--accent); }
+  .week-col.today .week-head .dnum { background: var(--accent); color: #fff; }
+  .week-add {
+    position: absolute; top: 6px; left: 6px; border: none; background: none; cursor: pointer;
+    color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; border-radius: 6px;
+    opacity: 0; transition: opacity .1s; line-height: 1;
+  }
+  .week-col:hover .week-add { opacity: 1; }
+  .week-add:hover { background: var(--accent-soft); color: var(--accent); }
+  .week-body { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; }
+
+  /* Todoist-Blöcke: Farbe = Priorität */
+  .cal-chip {
+    border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 500;
+    cursor: pointer; word-break: break-word; border: 1px solid transparent;
+  }
+  .cal-chip.c-p0 { background: var(--bg); border-color: var(--border); color: var(--text); }
+  .cal-chip.c-p1 { background: #d97706; color: #fff; }
+  .cal-chip.c-p2 { background: #dc2626; color: #fff; }
+  .cal-chip.dragging { opacity: .4; }
+  .cal-chip.done { text-decoration: line-through; opacity: .5; }
+
+  .month-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+    background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  }
+  .month-head-cell {
+    background: var(--panel); padding: 6px; text-align: center;
+    font-size: 11px; font-weight: 600; color: var(--text-dim);
+  }
+  .month-cell {
+    background: var(--panel); min-height: 96px; padding: 6px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .mnum-row { display: flex; align-items: center; justify-content: space-between; }
+  .month-add {
+    border: none; background: none; color: var(--text-dim); cursor: pointer;
+    font-size: 14px; width: 18px; height: 18px; border-radius: 4px; opacity: 0; line-height: 1;
+  }
+  .month-cell:hover .month-add { opacity: 1; }
+  .month-add:hover { background: var(--accent-soft); color: var(--accent); }
+  .month-cell:hover { background: var(--accent-soft); }
+  .month-cell.other { background: var(--bg); }
+  .month-cell.other .mnum { color: var(--text-dim); }
+  .month-cell.drag-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+  .mnum { font-size: 12px; font-weight: 600; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+  .month-cell.today .mnum { background: var(--accent); color: #fff; border-radius: 50%; }
+  .mchip {
+    font-size: 10px; background: var(--bg); border-radius: 4px; padding: 1px 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--border);
+  }
+  .mchip.done { text-decoration: line-through; color: var(--text-dim); }
+  .mchip.p1 { border-left-color: #d97706; }
+  .mchip.p2 { border-left-color: #dc2626; }
+  .more { font-size: 10px; color: var(--text-dim); }
+
+  /* ---------- Agenda (Todoist: tageweise Liste) ---------- */
+  .agenda { max-width: 760px; }
+  .agenda-date { font-size: 13px; font-weight: 700; margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; }
+  .agenda-date .pill { font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--accent); color: #fff; }
+  .agenda-date .pill.overdue { background: var(--danger); }
+  .agenda-item {
+    display: flex; align-items: center; gap: 9px; padding: 8px 12px; margin-bottom: 5px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; cursor: pointer;
+  }
+  .agenda-item:hover { border-color: var(--accent); }
+  .agenda-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--border); }
+  .agenda-item .dot.p1 { background: #d97706; }
+  .agenda-item .dot.p2 { background: #dc2626; }
+  .agenda-item.done .atitle { text-decoration: line-through; color: var(--text-dim); }
+  .agenda-item .alist { margin-left: auto; font-size: 11px; color: var(--text-dim); }
+
+  /* ---------- Add form ---------- */
+  #addForm {
+    display: flex; gap: 8px; padding: 0 28px 18px; flex-wrap: wrap;
+  }
+  #addForm input[type="text"] {
+    flex: 1; min-width: 200px; padding: 11px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius); background: var(--panel); color: var(--text);
+    font-size: 14px; outline: none;
+  }
+  #addForm input[type="text"]:focus { border-color: var(--accent); }
+  #addForm select, #addForm input[type="date"], #addForm textarea {
+    padding: 10px; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--panel); color: var(--text); font-size: 13px; outline: none;
+  }
+  #addBtn {
+    padding: 0 22px; border: none; border-radius: var(--radius); background: var(--accent);
+    color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  #addBtn:hover { filter: brightness(1.1); }
+
+  /* ---------- Modal ---------- */
+  dialog {
+    border: 1px solid var(--border); border-radius: 16px; background: var(--panel);
+    color: var(--text); padding: 24px; width: min(440px, 92vw);
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog h2 { font-size: 17px; margin-bottom: 16px; }
+  dialog label { display: block; font-size: 12px; color: var(--text-dim); margin: 12px 0 4px; font-weight: 600; }
+  dialog input, dialog select, dialog textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
+  }
+  dialog textarea { resize: vertical; min-height: 70px; }
+  .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .dialog-btns button {
+    padding: 8px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 1px solid var(--border);
+    background: var(--panel); color: var(--text);
+  }
+  .dialog-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight:600; }
+  .dialog-btns .danger { color: var(--danger); }
+
+  @media (max-width: 640px) {
+    aside { width: 64px; }
+    aside .label-text, .logo b, .section-label, aside footer { display: none; }
+    .search { width: 120px; }
+    .toolbar { flex-wrap: wrap; }
+  }
