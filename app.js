@@ -19,11 +19,11 @@ const MONTH_SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
 
 function seedState() {
   const t = todayStr();
-  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0,10);
-  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0,10);
+  const tomorrow = fmtLocal(addDays(new Date(), 1));
+  const yesterday = fmtLocal(addDays(new Date(), -1));
   const lists = [
-    { id: "l1", name: "Privat" },
-    { id: "l2", name: "Arbeit" },
+    { id: "l1", name: "Privat", color: "#7c3aed" },
+    { id: "l2", name: "Arbeit", color: "#2563eb" },
   ];
   const tasks = [
     { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false },
@@ -58,7 +58,7 @@ function isInView(task, listId) {
   if (state.view === "all") return true;
   if (state.view === "today") return task.due === todayStr();
   if (state.view === "overdue") return task.due && task.due < todayStr();
-  return task.listId === listId; // custom list
+  return task.listId === listId; // eigenes Projekt
 }
 
 function visibleTasks() {
@@ -94,19 +94,22 @@ function renderSidebar() {
   $("#countToday").textContent = open.filter(t => t.due === todayStr()).length || "";
   $("#countOverdue").textContent = open.filter(t => t.due && t.due < todayStr()).length || "";
 
-  // list nav
+  // Projekte-Navigation
   const nav = $("#listNav");
   nav.innerHTML = "";
   state.lists.forEach(l => {
     const btn = document.createElement("button");
     btn.className = "nav-btn" + (state.mode === "list" && state.view === l.id ? " active" : "");
     const c = open.filter(t => t.listId === l.id).length;
-    btn.innerHTML = `<span class="label-text"></span><span class="count">${c || ""}</span>`;
-    btn.children[0].textContent = l.name;
+    btn.innerHTML = `<span class="proj-dot" style="background:${l.color || "#64748b"}"></span><span class="label-text"></span><span class="count">${c || ""}</span>`;
+    btn.children[1].textContent = l.name;
+    const edit = document.createElement("button");
+    edit.className = "proj-action"; edit.textContent = "✎"; edit.title = "Projekt bearbeiten";
+    edit.onclick = e => { e.stopPropagation(); openListDialog(l.id); };
     const del = document.createElement("button");
-    del.className = "del-list"; del.textContent = "✕"; del.title = "Liste löschen";
+    del.className = "proj-action del"; del.textContent = "✕"; del.title = "Projekt löschen";
     del.onclick = e => { e.stopPropagation(); deleteList(l.id); };
-    btn.appendChild(del);
+    btn.append(edit, del);
     btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
     nav.appendChild(btn);
   });
@@ -118,8 +121,8 @@ function renderSidebar() {
   // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
   if (state.mode === "list") {
     const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig" };
-    const t = state.view.startsWith("l") && state.lists.find(l => l.id === state.view);
-    $("#viewTitle").childNodes[0].textContent = t ? t.name : titles[state.view] || "Alle Aufgaben";
+    const p = state.lists.find(l => l.id === state.view);
+    $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
 }
 
@@ -224,13 +227,24 @@ function calChip(task) {
   el.draggable = true;
   el.textContent = task.title;
   const ln = state.lists.find(l => l.id === task.listId);
+  if (ln) {
+    const dot = document.createElement("span");
+    dot.className = "chip-proj-dot";
+    dot.style.background = ln.color || "#64748b";
+    el.prepend(dot);
+  }
   el.title = [ln ? ln.name : "",
     task.priority === 2 ? "Dringend" : task.priority === 1 ? "Wichtig" : ""]
     .filter(Boolean).join(" · ") || task.title;
   el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
   el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
-  el.addEventListener("click", () => { task.done = !task.done; save(); render(); });
-  el.addEventListener("dblclick", () => openEdit(task.id));
+  // Klick = erledigen, aber Doppelklick (bearbeiten) nicht durch zwei Klicks auslösen
+  let clickTimer = null;
+  el.addEventListener("click", () => {
+    clearTimeout(clickTimer);
+    clickTimer = setTimeout(() => { task.done = !task.done; save(); render(); }, 250);
+  });
+  el.addEventListener("dblclick", () => { clearTimeout(clickTimer); openEdit(task.id); });
   return el;
 }
 
@@ -327,7 +341,21 @@ function buildMonthView() {
         (t.priority === 2 ? " p2" : t.priority === 1 ? " p1" : "");
       ch.textContent = t.title;
       ch.draggable = true;
-      ch.addEventListener("dragstart", () => { dragId = t.id; });
+      ch.addEventListener("dragstart", () => { dragId = t.id; ch.classList.add("dragging"); });
+      ch.addEventListener("dragend", () => { dragId = null; ch.classList.remove("dragging"); });
+      const ln = state.lists.find(l => l.id === t.listId);
+      if (ln) ch.style.borderLeftColor = ln.color || "#64748b";
+      ch.title = (ln ? ln.name + " · " : "") +
+        "Klick: erledigen · Doppelklick: bearbeiten";
+      let chTimer = null;
+      ch.addEventListener("click", e => {
+        e.stopPropagation();
+        clearTimeout(chTimer);
+        chTimer = setTimeout(() => { t.done = !t.done; save(); render(); }, 250);
+      });
+      ch.addEventListener("dblclick", e => {
+        e.stopPropagation(); clearTimeout(chTimer); openEdit(t.id);
+      });
       cell.appendChild(ch);
     });
     if (dayTasks.length > 3) {
@@ -407,8 +435,12 @@ function buildAgendaView() {
         tag.className = "alist"; tag.textContent = ln.name;
         row.appendChild(tag);
       }
-      row.addEventListener("click", () => { x.done = !x.done; save(); render(); });
-      row.addEventListener("dblclick", () => openEdit(x.id));
+      let aTimer = null;
+      row.addEventListener("click", () => {
+        clearTimeout(aTimer);
+        aTimer = setTimeout(() => { x.done = !x.done; save(); render(); }, 250);
+      });
+      row.addEventListener("dblclick", () => { clearTimeout(aTimer); openEdit(x.id); });
       dayDiv.appendChild(row);
     });
     wrap.appendChild(dayDiv);
