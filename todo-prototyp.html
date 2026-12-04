@@ -140,6 +140,76 @@
     text-align: center; padding: 70px 20px; color: var(--text-dim); font-size: 14px;
   }
 
+  /* ---------- Kalender ---------- */
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg button {
+    border: none; background: var(--panel); color: var(--text-dim);
+    padding: 7px 14px; font-size: 13px; cursor: pointer;
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.active { background: var(--accent); color: #fff; }
+  #calWrap { flex: 1; overflow: auto; padding: 14px 28px 20px; }
+
+  .nodate-tray {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 10px 12px; margin-bottom: 10px; min-height: 44px;
+    background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+  .nodate-tray.drag-over { background: var(--accent-soft); border-color: var(--accent); }
+  .nodate-tray .tray-label { font-size: 11px; color: var(--text-dim); margin-right: 4px; }
+
+  .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: start; }
+  .week-col {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    display: flex; flex-direction: column; min-height: 200px;
+  }
+  .week-col.today { border-color: var(--accent); }
+  .week-col.drag-over { border-color: var(--accent); border-style: dashed; background: var(--accent-soft); }
+  .week-head {
+    padding: 8px 10px; font-size: 11px; color: var(--text-dim); border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .week-head .dnum { color: var(--text); font-weight: 700; font-size: 13px; }
+  .week-col.today .week-head { color: var(--accent); }
+  .week-body { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+
+  .cal-chip {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; font-size: 12px; cursor: pointer; word-break: break-word;
+  }
+  .cal-chip:hover { border-color: var(--accent); }
+  .cal-chip.done { text-decoration: line-through; color: var(--text-dim); }
+  .cal-chip .cmeta { font-size: 10px; color: var(--text-dim); margin-top: 3px; }
+  .cal-chip .cmeta .prio-d { color: var(--danger); font-weight: 700; }
+  .cal-chip .cmeta .prio-w { font-weight: 600; }
+
+  .month-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+    background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  }
+  .month-head-cell {
+    background: var(--panel); padding: 6px; text-align: center;
+    font-size: 11px; font-weight: 600; color: var(--text-dim);
+  }
+  .month-cell {
+    background: var(--panel); min-height: 92px; padding: 6px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .month-cell:hover { background: var(--accent-soft); }
+  .month-cell.other { background: var(--bg); }
+  .month-cell.other .mnum { color: var(--text-dim); }
+  .month-cell.drag-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+  .mnum { font-size: 12px; font-weight: 600; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+  .month-cell.today .mnum { background: var(--accent); color: #fff; border-radius: 50%; }
+  .mchip {
+    font-size: 10px; background: var(--bg); border-radius: 4px; padding: 1px 5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 2px solid var(--border);
+  }
+  .mchip.done { text-decoration: line-through; color: var(--text-dim); }
+  .mchip.p1 { border-left-color: var(--text-dim); }
+  .mchip.p2 { border-left-color: var(--danger); }
+  .more { font-size: 10px; color: var(--text-dim); }
+
   /* ---------- Add form ---------- */
   #addForm {
     display: flex; gap: 8px; padding: 0 28px 18px; flex-wrap: wrap;
@@ -212,17 +282,21 @@
   <div id="listNav"></div>
   <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neue Liste</span></button>
 
-  <footer>Prototyp v0.3<br>Daten: localStorage</footer>
+  <footer>Prototyp v0.4<br>Daten: localStorage</footer>
 </aside>
 
 <main>
   <header>
     <h1 id="viewTitle">Alle Aufgaben<small id="viewSub"></small></h1>
+    <div class="seg" id="modeSeg">
+      <button id="modeListBtn" class="active">Liste</button>
+      <button id="modeCalBtn">Kalender</button>
+    </div>
     <input class="search" id="searchInput" type="search" placeholder="Suchen…">
     <button class="icon-btn" id="themeBtn" title="Dark Mode">◐</button>
   </header>
 
-  <div class="toolbar">
+  <div class="toolbar" id="listToolbar">
     <button class="chip active" data-filter="open">Offen</button>
     <button class="chip" data-filter="done">Erledigt</button>
     <button class="chip" data-filter="all">Alle</button>
@@ -230,7 +304,20 @@
     <span class="sort-hint">Drag &amp; Drop zum Sortieren</span>
   </div>
 
+  <div class="toolbar" id="calBar" style="display:none">
+    <div class="seg">
+      <button id="calWeekBtn" class="active">Woche</button>
+      <button id="calMonthBtn">Monat</button>
+    </div>
+    <button class="icon-btn" id="calPrev" title="Zurück">‹</button>
+    <button class="icon-btn" id="calToday">Heute</button>
+    <button class="icon-btn" id="calNext" title="Weiter">›</button>
+    <span class="spacer"></span>
+    <span class="sort-hint">Aufgaben zwischen Tagen verschieben</span>
+  </div>
+
   <div id="taskList"></div>
+  <div id="calWrap" style="display:none"></div>
 
   <form id="addForm" autocomplete="off">
     <input type="text" id="newTitle" placeholder="Neue Aufgabe… (Enter zum Hinzufügen)" required>
@@ -284,8 +371,21 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-function todayStr() { return new Date().toISOString().slice(0, 10); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+// ---------- Datum-Helper (lokal, kein UTC-Versatz) ----------
+function fmtLocal(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function todayStr() { return fmtLocal(new Date()); }
+function parseISO(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function startOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni",
+  "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const MONTH_SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
+  "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
 
 function seedState() {
   const t = todayStr();
@@ -303,13 +403,16 @@ function seedState() {
     { id: uid(), title: "Git-Repo für die App anlegen", desc: "", listId: "l2", due: null, priority: 0, done: true },
   ];
   tasks.forEach((task, i) => task.order = i);
-  return { lists, tasks, view: "all", filter: "open" };
+  return { lists, tasks, view: "all", filter: "open", mode: "list", calView: "week", calAnchor: t };
 }
 
 let state;
 try {
   state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seedState();
 } catch { state = seedState(); }
+state.mode = state.mode || "list";
+state.calView = state.calView || "week";
+state.calAnchor = state.calAnchor || todayStr();
 
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
@@ -343,7 +446,18 @@ function visibleTasks() {
 }
 
 function render() {
-  // sidebar counts
+  const listMode = state.mode === "list";
+  $("#listToolbar").style.display = listMode ? "flex" : "none";
+  $("#calBar").style.display = listMode ? "none" : "flex";
+  $("#taskList").style.display = listMode ? "block" : "none";
+  $("#calWrap").style.display = listMode ? "none" : "block";
+  $("#modeListBtn").classList.toggle("active", listMode);
+  $("#modeCalBtn").classList.toggle("active", !listMode);
+  renderSidebar();
+  if (listMode) renderListBody(); else renderCalendar();
+}
+
+function renderSidebar() {
   const open = state.tasks.filter(t => !t.done);
   $("#countAll").textContent = open.length || "";
   $("#countToday").textContent = open.filter(t => t.due === todayStr()).length || "";
@@ -354,7 +468,7 @@ function render() {
   nav.innerHTML = "";
   state.lists.forEach(l => {
     const btn = document.createElement("button");
-    btn.className = "nav-btn" + (state.view === l.id ? " active" : "");
+    btn.className = "nav-btn" + (state.mode === "list" && state.view === l.id ? " active" : "");
     const c = open.filter(t => t.listId === l.id).length;
     btn.innerHTML = `<span class="label-text"></span><span class="count">${c || ""}</span>`;
     btn.children[0].textContent = l.name;
@@ -362,19 +476,23 @@ function render() {
     del.className = "del-list"; del.textContent = "✕"; del.title = "Liste löschen";
     del.onclick = e => { e.stopPropagation(); deleteList(l.id); };
     btn.appendChild(del);
-    btn.onclick = () => { state.view = l.id; save(); render(); };
+    btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
     nav.appendChild(btn);
   });
 
   // active nav (built-ins)
   document.querySelectorAll("[data-view]").forEach(b =>
-    b.classList.toggle("active", b.dataset.view === state.view));
+    b.classList.toggle("active", state.mode === "list" && b.dataset.view === state.view));
 
-  // header
-  const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig" };
-  const t = state.view.startsWith("l") && state.lists.find(l => l.id === state.view);
-  $("#viewTitle").childNodes[0].textContent = t ? t.name : titles[state.view] || "Alle Aufgaben";
+  // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
+  if (state.mode === "list") {
+    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig" };
+    const t = state.view.startsWith("l") && state.lists.find(l => l.id === state.view);
+    $("#viewTitle").childNodes[0].textContent = t ? t.name : titles[state.view] || "Alle Aufgaben";
+  }
+}
 
+function renderListBody() {
   // filter chips
   document.querySelectorAll("[data-filter]").forEach(b =>
     b.classList.toggle("active", b.dataset.filter === state.filter));
@@ -387,8 +505,193 @@ function render() {
   if (!tasks.length) {
     wrap.innerHTML = `<div class="empty">Nichts zu sehen.</div>`;
   }
-
   tasks.forEach(task => wrap.appendChild(taskEl(task)));
+}
+
+// ---------- Kalender ----------
+function renderCalendar() {
+  const anchor = parseISO(state.calAnchor);
+
+  // Titel
+  let title;
+  if (state.calView === "week") {
+    const start = startOfWeek(anchor);
+    const end = addDays(start, 6);
+    title = start.getDate() + ". " + MONTH_SHORT[start.getMonth()] + " – " +
+            end.getDate() + ". " + MONTH_SHORT[end.getMonth()] + " " + end.getFullYear();
+  } else {
+    title = MONTH_NAMES[anchor.getMonth()] + " " + anchor.getFullYear();
+  }
+  $("#viewTitle").childNodes[0].textContent = title;
+  $("#calWeekBtn").classList.toggle("active", state.calView === "week");
+  $("#calMonthBtn").classList.toggle("active", state.calView === "month");
+
+  const wrap = $("#calWrap");
+  wrap.innerHTML = "";
+  if (state.calView === "week") wrap.appendChild(buildWeekView());
+  else wrap.appendChild(buildMonthView());
+}
+
+function calChip(task) {
+  const el = document.createElement("div");
+  el.className = "cal-chip" + (task.done ? " done" : "");
+  el.draggable = true;
+  el.textContent = task.title;
+  const meta = document.createElement("div");
+  meta.className = "cmeta";
+  if (task.priority > 0) {
+    const p = document.createElement("span");
+    p.className = task.priority === 2 ? "prio-d" : "prio-w";
+    p.textContent = task.priority === 2 ? "dringend" : "wichtig";
+    meta.appendChild(p);
+  }
+  const ln = state.lists.find(l => l.id === task.listId);
+  if (ln) {
+    const s = document.createElement("span");
+    s.textContent = (meta.children.length ? " · " : "") + ln.name;
+    meta.appendChild(s);
+  }
+  if (meta.children.length) el.appendChild(meta);
+
+  el.addEventListener("dragstart", () => { dragId = task.id; });
+  el.addEventListener("click", () => { task.done = !task.done; save(); render(); });
+  el.addEventListener("dblclick", () => openEdit(task.id));
+  return el;
+}
+
+function buildWeekView() {
+  const frag = document.createElement("div");
+  const anchor = parseISO(state.calAnchor);
+  const start = startOfWeek(anchor);
+  const today = todayStr();
+
+  // Tray: Aufgaben ohne Datum
+  const tray = document.createElement("div");
+  tray.className = "nodate-tray";
+  const label = document.createElement("span");
+  label.className = "tray-label";
+  label.textContent = "Ohne Datum — hierher ziehen zum Entfernen:";
+  tray.appendChild(label);
+  state.tasks.filter(t => !t.due).forEach(t => tray.appendChild(calChip(t)));
+  tray.addEventListener("dragover", e => { e.preventDefault(); tray.classList.add("drag-over"); });
+  tray.addEventListener("dragleave", () => tray.classList.remove("drag-over"));
+  tray.addEventListener("drop", e => {
+    e.preventDefault(); tray.classList.remove("drag-over");
+    const t = state.tasks.find(x => x.id === dragId);
+    if (t) { t.due = null; save(); render(); }
+  });
+  frag.appendChild(tray);
+
+  // Wochengrid
+  const grid = document.createElement("div");
+  grid.className = "week-grid";
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(start, i);
+    const iso = fmtLocal(day);
+    const col = document.createElement("div");
+    col.className = "week-col" + (iso === today ? " today" : "");
+
+    const head = document.createElement("div");
+    head.className = "week-head";
+    const dn = document.createElement("span");
+    dn.textContent = DAY_NAMES[i];
+    const dnum = document.createElement("span");
+    dnum.className = "dnum";
+    dnum.textContent = day.getDate() + "." + String(day.getMonth() + 1).padStart(2, "0") + ".";
+    head.append(dn, dnum);
+
+    const body = document.createElement("div");
+    body.className = "week-body";
+    state.tasks.filter(t => t.due === iso).forEach(t => body.appendChild(calChip(t)));
+
+    col.append(head, body);
+
+    // Drop auf Tag → Fälligkeit verschieben
+    col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+    col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+    col.addEventListener("drop", e => {
+      e.preventDefault(); col.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (t && dragId) { t.due = iso; save(); render(); }
+    });
+
+    grid.appendChild(col);
+  }
+  frag.appendChild(grid);
+  return frag;
+}
+
+function buildMonthView() {
+  const anchor = parseISO(state.calAnchor);
+  const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+  const start = startOfWeek(first);
+  const today = todayStr();
+
+  const grid = document.createElement("div");
+  grid.className = "month-grid";
+  DAY_NAMES.forEach(n => {
+    const h = document.createElement("div");
+    h.className = "month-head-cell";
+    h.textContent = n;
+    grid.appendChild(h);
+  });
+
+  for (let i = 0; i < 42; i++) {
+    const day = addDays(start, i);
+    const iso = fmtLocal(day);
+    const cell = document.createElement("div");
+    cell.className = "month-cell" +
+      (day.getMonth() !== anchor.getMonth() ? " other" : "") +
+      (iso === today ? " today" : "");
+
+    const num = document.createElement("div");
+    num.className = "mnum";
+    num.textContent = day.getDate();
+    cell.appendChild(num);
+
+    const dayTasks = state.tasks.filter(t => t.due === iso);
+    dayTasks.slice(0, 3).forEach(t => {
+      const ch = document.createElement("div");
+      ch.className = "mchip" + (t.done ? " done" : "") +
+        (t.priority === 2 ? " p2" : t.priority === 1 ? " p1" : "");
+      ch.textContent = t.title;
+      ch.draggable = true;
+      ch.addEventListener("dragstart", () => { dragId = t.id; });
+      cell.appendChild(ch);
+    });
+    if (dayTasks.length > 3) {
+      const m = document.createElement("div");
+      m.className = "more";
+      m.textContent = "+" + (dayTasks.length - 3) + " weitere";
+      cell.appendChild(m);
+    }
+
+    // Klick auf Tag → Wechsel in die Wochenansicht dieser Woche
+    cell.onclick = () => { state.calView = "week"; state.calAnchor = iso; save(); render(); };
+    // Drop → Fälligkeit verschieben
+    cell.addEventListener("dragover", e => { e.preventDefault(); cell.classList.add("drag-over"); });
+    cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
+    cell.addEventListener("drop", e => {
+      e.preventDefault(); cell.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (t && dragId) { t.due = iso; save(); render(); }
+    });
+
+    grid.appendChild(cell);
+  }
+  return grid;
+}
+
+function shiftCal(dir) {
+  const d = parseISO(state.calAnchor);
+  if (state.calView === "week") {
+    d.setDate(d.getDate() + dir * 7);
+  } else {
+    d.setDate(1);
+    d.setMonth(d.getMonth() + dir);
+  }
+  state.calAnchor = fmtLocal(d);
+  save(); render();
 }
 
 function taskEl(task) {
@@ -494,7 +797,7 @@ $("#addForm").addEventListener("submit", e => {
     title,
     desc: $("#newDesc").value.trim(),
     listId: state.view.startsWith("l") && state.lists.find(l => l.id === state.view) ? state.view : null,
-    due: $("#newDue").value || null,
+    due: $("#newDue").value || (state.mode === "calendar" ? state.calAnchor : null),
     priority: parseInt($("#newPriority").value, 10) || 0,
     done: false,
     order: maxOrder + 1,
@@ -549,7 +852,7 @@ $("#listCancel").onclick = () => $("#listDialog").close();
 
 // ---------- Nav / filter / search ----------
 document.querySelectorAll("[data-view]").forEach(b => {
-  b.onclick = () => { state.view = b.dataset.view; save(); render(); };
+  b.onclick = () => { state.view = b.dataset.view; state.mode = "list"; save(); render(); };
 });
 document.querySelectorAll("[data-filter]").forEach(b => {
   b.onclick = () => { state.filter = b.dataset.filter; render(); };
@@ -565,6 +868,15 @@ function applyTheme(t) {
 }
 themeBtn.onclick = () => applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
 applyTheme(localStorage.getItem("todo-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+// ---------- Modus & Kalender-Steuerung ----------
+$("#modeListBtn").onclick = () => { state.mode = "list"; save(); render(); };
+$("#modeCalBtn").onclick = () => { state.mode = "calendar"; save(); render(); };
+$("#calWeekBtn").onclick = () => { state.calView = "week"; save(); render(); };
+$("#calMonthBtn").onclick = () => { state.calView = "month"; save(); render(); };
+$("#calPrev").onclick = () => shiftCal(-1);
+$("#calNext").onclick = () => shiftCal(1);
+$("#calToday").onclick = () => { state.calAnchor = todayStr(); save(); render(); };
 
 // ---------- Init ----------
 render();
