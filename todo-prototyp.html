@@ -123,12 +123,10 @@
   .tag {
     font-size: 11px; padding: 2px 9px; border-radius: 999px; font-weight: 600;
   }
-  .tag.prio-1 { background: #fef3c7; color: #92400e; }
-  .tag.prio-2 { background: #fee2e2; color: #991b1b; }
-  .tag.due { background: var(--accent-soft); color: var(--accent); }
-  .tag.due.overdue { background: #fee2e2; color: var(--danger); font-weight: 700; }
-  [data-theme="dark"] .tag.prio-1 { background: #4a3512; color: #fcd34d; }
-  [data-theme="dark"] .tag.prio-2 { background: #4a1616; color: #fca5a5; }
+  .tag.prio-1 { background: var(--bg); color: var(--text-dim); }
+  .tag.prio-2 { background: transparent; color: var(--danger); font-weight: 700; }
+  .tag.due { background: var(--bg); color: var(--text-dim); }
+  .tag.due.overdue { background: transparent; color: var(--danger); }
   .task-actions { display:flex; gap: 4px; opacity: 0; transition: opacity .15s; }
   .task:hover .task-actions { opacity: 1; }
   .task-actions button {
@@ -139,9 +137,8 @@
   .task-actions button.del:hover { background: #fee2e2; color: var(--danger); }
 
   .empty {
-    text-align: center; padding: 70px 20px; color: var(--text-dim);
+    text-align: center; padding: 70px 20px; color: var(--text-dim); font-size: 14px;
   }
-  .empty .big { font-size: 40px; margin-bottom: 10px; }
 
   /* ---------- Add form ---------- */
   #addForm {
@@ -196,18 +193,18 @@
 <body data-theme="light">
 
 <aside>
-  <div class="logo"><span>✓</span><b>Meine ToDo</b></div>
+  <div class="logo"><span>✓</span><b>ToDo</b></div>
 
   <button class="nav-btn" data-view="all">
-    <span class="label-text">📋 Alle Aufgaben</span>
+    <span class="label-text">Alle Aufgaben</span>
     <span class="count" id="countAll"></span>
   </button>
   <button class="nav-btn" data-view="today">
-    <span class="label-text">📅 Heute fällig</span>
+    <span class="label-text">Heute fällig</span>
     <span class="count" id="countToday"></span>
   </button>
   <button class="nav-btn" data-view="overdue">
-    <span class="label-text">⚠️ Überfällig</span>
+    <span class="label-text">Überfällig</span>
     <span class="count" id="countOverdue"></span>
   </button>
 
@@ -215,14 +212,14 @@
   <div id="listNav"></div>
   <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neue Liste</span></button>
 
-  <footer>Prototyp v0.2<br>Daten: localStorage</footer>
+  <footer>Prototyp v0.3<br>Daten: localStorage</footer>
 </aside>
 
 <main>
   <header>
     <h1 id="viewTitle">Alle Aufgaben<small id="viewSub"></small></h1>
     <input class="search" id="searchInput" type="search" placeholder="Suchen…">
-    <button class="icon-btn" id="themeBtn" title="Dark Mode">🌙</button>
+    <button class="icon-btn" id="themeBtn" title="Dark Mode">◐</button>
   </header>
 
   <div class="toolbar">
@@ -230,7 +227,7 @@
     <button class="chip" data-filter="done">Erledigt</button>
     <button class="chip" data-filter="all">Alle</button>
     <span class="spacer"></span>
-    <span class="sort-hint">⇅ Tasks per Drag &amp; Drop sortieren</span>
+    <span class="sort-hint">Drag &amp; Drop zum Sortieren</span>
   </div>
 
   <div id="taskList"></div>
@@ -239,8 +236,8 @@
     <input type="text" id="newTitle" placeholder="Neue Aufgabe… (Enter zum Hinzufügen)" required>
     <select id="newPriority" title="Priorität">
       <option value="0">Keine</option>
-      <option value="1">🟡 Wichtig</option>
-      <option value="2">🔴 Dringend</option>
+      <option value="1">Wichtig</option>
+      <option value="2">Dringend</option>
     </select>
     <input type="date" id="newDue" title="Fällig am">
     <input type="text" id="newDesc" placeholder="Notiz (optional)" style="display:none">
@@ -262,8 +259,8 @@
   <label>Priorität</label>
   <select id="editPriority">
     <option value="0">Keine</option>
-    <option value="1">🟡 Wichtig</option>
-    <option value="2">🔴 Dringend</option>
+    <option value="1">Wichtig</option>
+    <option value="2">Dringend</option>
   </select>
   <div class="dialog-btns">
     <button type="button" class="danger" id="editDelete">Löschen</button>
@@ -299,7 +296,7 @@ function seedState() {
     { id: "l2", name: "Arbeit" },
   ];
   const tasks = [
-    { id: uid(), title: "Prototyp anklicken & ausprobieren 🎉", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false },
+    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false },
     { id: uid(), title: "Einkaufsliste machen", desc: "", listId: "l1", due: tomorrow, priority: 1, done: false },
     { id: uid(), title: "Wochenreport schreiben", desc: "Kurze Zusammenfassung der Fortschritte.", listId: "l2", due: t, priority: 2, done: false },
     { id: uid(), title: "Steuerunterlagen sortieren", desc: "", listId: "l1", due: yesterday, priority: 1, done: false },
@@ -359,8 +356,8 @@ function render() {
     const btn = document.createElement("button");
     btn.className = "nav-btn" + (state.view === l.id ? " active" : "");
     const c = open.filter(t => t.listId === l.id).length;
-    btn.innerHTML = `<span class="label-text">🗂️</span><span class="label-text"></span><span class="count">${c || ""}</span>`;
-    btn.children[1].textContent = l.name;
+    btn.innerHTML = `<span class="label-text"></span><span class="count">${c || ""}</span>`;
+    btn.children[0].textContent = l.name;
     const del = document.createElement("button");
     del.className = "del-list"; del.textContent = "✕"; del.title = "Liste löschen";
     del.onclick = e => { e.stopPropagation(); deleteList(l.id); };
@@ -388,7 +385,7 @@ function render() {
   const tasks = visibleTasks().filter(task => isInView(task));
 
   if (!tasks.length) {
-    wrap.innerHTML = `<div class="empty"><div class="big">🎉</div>Nichts zu sehen – aber in einem gut geplanten ToDo-Prototyp auch nichts kaputt.</div>`;
+    wrap.innerHTML = `<div class="empty">Nichts zu sehen.</div>`;
   }
 
   tasks.forEach(task => wrap.appendChild(taskEl(task)));
@@ -422,21 +419,21 @@ function taskEl(task) {
   if (task.priority > 0) {
     const p = document.createElement("span");
     p.className = "tag prio-" + task.priority;
-    p.textContent = task.priority === 1 ? "🟡 Wichtig" : "🔴 Dringend";
+    p.textContent = task.priority === 1 ? "Wichtig" : "Dringend";
     meta.appendChild(p);
   }
   if (task.due) {
     const d = document.createElement("span");
     const overdue = !task.done && task.due < todayStr();
     d.className = "tag due" + (overdue ? " overdue" : "");
-    d.textContent = (overdue ? "⚠ " : "📅 ") + task.due;
+    d.textContent = task.due;
     meta.appendChild(d);
   }
   const listName = state.lists.find(l => l.id === task.listId);
   if (listName) {
     const l = document.createElement("span");
     l.className = "tag"; l.style.cssText = "background:var(--bg);color:var(--text-dim)";
-    l.textContent = "🗂️ " + listName.name;
+    l.textContent = listName.name;
     meta.appendChild(l);
   }
   if (meta.children.length) body.appendChild(meta);
@@ -444,10 +441,10 @@ function taskEl(task) {
   const actions = document.createElement("div");
   actions.className = "task-actions";
   const editBtn = document.createElement("button");
-  editBtn.textContent = "✏️"; editBtn.title = "Bearbeiten";
+  editBtn.textContent = "✎"; editBtn.title = "Bearbeiten";
   editBtn.onclick = () => openEdit(task.id);
   const delBtn = document.createElement("button");
-  delBtn.className = "del"; delBtn.textContent = "🗑"; delBtn.title = "Löschen";
+  delBtn.className = "del"; delBtn.textContent = "×"; delBtn.title = "Löschen";
   delBtn.onclick = () => { state.tasks = state.tasks.filter(t => t.id !== task.id); save(); render(); };
   actions.append(editBtn, delBtn);
 
@@ -563,7 +560,7 @@ $("#searchInput").addEventListener("input", e => { searchQuery = e.target.value.
 const themeBtn = $("#themeBtn");
 function applyTheme(t) {
   document.body.dataset.theme = t;
-  themeBtn.textContent = t === "dark" ? "☀️" : "🌙";
+  themeBtn.textContent = t === "dark" ? "◑" : "◐";
   localStorage.setItem("todo-theme", t);
 }
 themeBtn.onclick = () => applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
