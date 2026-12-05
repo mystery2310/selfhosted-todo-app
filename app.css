@@ -807,8 +807,8 @@
   .td-menu button:hover { background: var(--accent-soft); border-color: transparent; }
   .td-menu button.danger { color: var(--danger); }
   .td-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
-  .td-main { flex: 1; min-width: 0; padding: 4px 20px 20px; overflow-y: auto; }
-  .td-title-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .td-main { flex: 1; min-width: 0; padding: 4px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .td-title-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 0; }
   .td-check {
     width: 22px; height: 22px; min-width: 22px; border-width: 1.6px;
     margin-top: 6px;
@@ -834,7 +834,7 @@
     padding: 8px 2px; text-align: left;
   }
   .td-addline:hover { color: var(--accent); border-color: transparent; }
-  .td-comments { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .td-comments { margin-top: 0; border-top: none; padding-top: 0; }
   .comment-list { display: flex; flex-direction: column; gap: 10px; }
   .comment-item {
     display: flex; gap: 10px; align-items: flex-start; font-size: 13px;
