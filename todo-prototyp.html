@@ -44,6 +44,7 @@
     <h1 id="viewTitle">Alle Aufgaben<small id="viewSub"></small></h1>
     <div class="seg" id="modeSeg">
       <button id="modeListBtn" class="active">Liste</button>
+      <button id="modeBoardBtn">Board</button>
       <button id="modeCalBtn">Kalender</button>
     </div>
     <input class="search" id="searchInput" type="search" placeholder="Suchen…">
@@ -54,8 +55,25 @@
     <button class="chip active" data-filter="open">Offen</button>
     <button class="chip" data-filter="done">Erledigt</button>
     <button class="chip" data-filter="all">Alle</button>
-    <button class="chip warn" id="rescheduleAllBtn" style="display:none" title="Alle überfälligen Aufgaben auf heute verschieben">↻ Alle auf heute</button>
+    <span class="tb-sep"></span>
+    <select id="prioFilter" class="mini-select" title="Nach Priorität filtern">
+      <option value="all">Alle Prio</option>
+      <option value="2">Nur Dringend</option>
+      <option value="1">Nur Wichtig</option>
+      <option value="0">Ohne Prio</option>
+    </select>
+    <select id="labelFilter" class="mini-select" title="Nach Label filtern">
+      <option value="all">Alle Labels</option>
+    </select>
+    <button class="chip" id="newLabelBtn" title="Neues Label anlegen">＋ Label</button>
+    <select id="sortSelect" class="mini-select" title="Sortierung">
+      <option value="manual">Manuell</option>
+      <option value="due">Fälligkeit</option>
+      <option value="priority">Priorität</option>
+      <option value="created">Erstellt</option>
+    </select>
     <span class="spacer"></span>
+    <button class="chip warn" id="rescheduleAllBtn" style="display:none" title="Alle überfälligen Aufgaben auf heute verschieben">↻ Alle auf heute</button>
     <span class="sort-hint">Drag &amp; Drop zum Sortieren</span>
   </div>
 
@@ -74,6 +92,7 @@
   </div>
 
   <div id="taskList"></div>
+  <div id="boardWrap" style="display:none"></div>
   <div id="calWrap" style="display:none"></div>
 
   <div id="quickHints" class="quick-hints" style="display:none"></div>
@@ -98,6 +117,14 @@
   <input id="editTitle" type="text">
   <label>Notiz</label>
   <textarea id="editDesc"></textarea>
+  <label>Labels</label>
+  <div id="editLabels" class="label-picker"></div>
+  <label>Unteraufgaben</label>
+  <div id="subtaskList" class="subtask-list"></div>
+  <div class="subtask-add">
+    <input id="subtaskInput" type="text" placeholder="Unteraufgabe hinzufügen…">
+    <button type="button" id="subtaskAddBtn">＋</button>
+  </div>
   <label>Projekt</label>
   <select id="editList"></select>
   <label>Fällig am</label>
@@ -120,6 +147,26 @@
     <button type="button" class="primary" id="editSave">Speichern</button>
   </div>
 </dialog>
+
+<!-- Labels Dialog -->
+<dialog id="labelDialog">
+  <h2>Labels verwalten</h2>
+  <div id="labelListWrap" class="label-list-wrap"></div>
+  <div class="label-add-row">
+    <input id="newLabelInput" type="text" placeholder="Neues Label…">
+    <div id="newLabelColors" class="color-picker small"></div>
+    <button type="button" id="labelAddBtn" class="primary">Hinzufügen</button>
+  </div>
+  <div class="dialog-btns">
+    <button type="button" id="labelClose">Schließen</button>
+  </div>
+</dialog>
+
+<!-- Undo-Toast -->
+<div id="toast" class="toast" style="display:none">
+  <span id="toastText"></span>
+  <button type="button" id="toastUndo">Rückgängig</button>
+</div>
 
 <!-- Neues/bearbeitetes Projekt Dialog -->
 <dialog id="listDialog">

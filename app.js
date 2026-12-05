@@ -38,15 +38,19 @@ function seedState() {
     { id: "l1", name: "Privat", color: "#7c3aed" },
     { id: "l2", name: "Arbeit", color: "#2563eb" },
   ];
+  const labels = [
+    { id: "lb1", name: "Zuhause", color: "#16a34a" },
+    { id: "lb2", name: "Wichtig", color: "#dc2626" },
+  ];
   const tasks = [
-    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false },
-    { id: uid(), title: "Einkaufsliste machen", desc: "", listId: "l1", due: tomorrow, priority: 1, done: false },
-    { id: uid(), title: "Wochenreport schreiben", desc: "Kurze Zusammenfassung der Fortschritte.", listId: "l2", due: t, priority: 2, done: false },
-    { id: uid(), title: "Steuerunterlagen sortieren", desc: "", listId: "l1", due: yesterday, priority: 1, done: false },
-    { id: uid(), title: "Git-Repo für die App anlegen", desc: "", listId: "l2", due: null, priority: 0, done: true },
+    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false, labels: ["lb1"] },
+    { id: uid(), title: "Einkaufsliste machen", desc: "", listId: "l1", due: tomorrow, priority: 1, done: false, labels: ["lb1"], subtasks: [{ id: uid(), title: "Gemüse", done: false }, { id: uid(), title: "Kaffee", done: true }] },
+    { id: uid(), title: "Wochenreport schreiben", desc: "Kurze Zusammenfassung der Fortschritte.", listId: "l2", due: t, priority: 2, done: false, labels: ["lb2"] },
+    { id: uid(), title: "Steuerunterlagen sortieren", desc: "", listId: "l1", due: yesterday, priority: 1, done: false, labels: [] },
+    { id: uid(), title: "Git-Repo für die App anlegen", desc: "", listId: "l2", due: null, priority: 0, done: true, labels: [], subtasks: [] },
   ];
   tasks.forEach((task, i) => task.order = i);
-  return { lists, tasks, view: "all", filter: "open", mode: "list", calView: "week", calAnchor: t };
+  return { lists, tasks, labels, view: "all", filter: "open", mode: "list", calView: "week", calAnchor: t, sort: "manual", prioFilter: "all", labelFilter: "all" };
 }
 
 let state;
@@ -57,6 +61,10 @@ state.mode = state.mode || "list";
 state.calView = state.calView || "week";
 state.calAnchor = state.calAnchor || todayStr();
 state.noDateOpen = !!state.noDateOpen;
+state.labels = state.labels || [];
+state.sort = state.sort || "manual";
+state.prioFilter = state.prioFilter || "all";
+state.labelFilter = state.labelFilter || "all";
 
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
@@ -82,11 +90,12 @@ const WEEKDAYS = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 
 
 function parseQuickAdd(raw) {
   const hints = [];
+  window._quickLabels = [];
   let title = " " + raw + " ";
   let due = null, priority = null, listId = null;
 
-  // Priorität: !1 / !2 / !3
-  title = title.replace(/\s!(\d)\b/g, (m, p) => {
+  // Priorität: !1 / !2 / !3 oder *1 / *2 / *3
+  title = title.replace(/\s[!*](\d)\b/g, (m, p) => {
     priority = Math.max(0, Math.min(3, parseInt(p, 10)));
     hints.push({ type: "prio", label: priority === 2 ? "Dringend" : priority === 1 ? "Wichtig" : "Keine" });
     return " ";
@@ -98,6 +107,17 @@ function parseQuickAdd(raw) {
     if (l) {
       listId = l.id;
       hints.push({ type: "proj", label: l.name, color: l.color });
+    }
+    return " ";
+  });
+
+  // Label: #Name
+  title = title.replace(/\s#([\wäöüÄÖÜß-]+)\b/g, (m, name) => {
+    const lb = (state.labels || []).find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (lb) {
+      if (!window._quickLabels) window._quickLabels = [];
+      if (!window._quickLabels.includes(lb.id)) window._quickLabels.push(lb.id);
+      hints.push({ type: "label", label: lb.name, color: lb.color });
     }
     return " ";
   });
@@ -124,7 +144,7 @@ function parseQuickAdd(raw) {
     }
   }
 
-  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, hints };
+  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, labels: window._quickLabels || [], hints };
 }
 
 function visibleTasks() {
@@ -139,19 +159,32 @@ function visibleTasks() {
     list = list.filter(t =>
       t.title.toLowerCase().includes(q) || (t.desc || "").toLowerCase().includes(q));
   }
-  return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  // Prioritäts- & Label-Filter
+  if (state.prioFilter !== "all") list = list.filter(t => t.priority === parseInt(state.prioFilter, 10));
+  if (state.labelFilter !== "all") list = list.filter(t => (t.labels || []).includes(state.labelFilter));
+  // Sortierung
+  if (state.sort === "due") list.sort((a, b) => (a.due || "9999") < (b.due || "9999") ? -1 : (a.due || "9999") > (b.due || "9999") ? 1 : (a.order ?? 0) - (b.order ?? 0));
+  else if (state.sort === "priority") list.sort((a, b) => b.priority - a.priority || (a.order ?? 0) - (b.order ?? 0));
+  else if (state.sort === "created") list.sort((a, b) => (b.created || 0) - (a.created || 0));
+  else list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return list;
 }
 
 function render() {
   const listMode = state.mode === "list";
+  const boardMode = state.mode === "board";
   $("#listToolbar").style.display = listMode ? "flex" : "none";
-  $("#calBar").style.display = listMode ? "none" : "flex";
+  $("#calBar").style.display = (listMode || boardMode) ? "none" : "flex";
   $("#taskList").style.display = listMode ? "block" : "none";
-  $("#calWrap").style.display = listMode ? "none" : "flex";
+  $("#boardWrap").style.display = boardMode ? "flex" : "none";
+  $("#calWrap").style.display = (listMode || boardMode) ? "none" : "flex";
   $("#modeListBtn").classList.toggle("active", listMode);
-  $("#modeCalBtn").classList.toggle("active", !listMode);
+  $("#modeBoardBtn").classList.toggle("active", boardMode);
+  $("#modeCalBtn").classList.toggle("active", state.mode === "calendar");
   renderSidebar();
-  if (listMode) renderListBody(); else renderCalendar();
+  if (listMode) renderListBody();
+  else if (boardMode) renderBoard();
+  else renderCalendar();
 }
 
 function renderSidebar() {
@@ -192,6 +225,101 @@ function renderSidebar() {
     const p = state.lists.find(l => l.id === state.view);
     $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
+}
+
+
+// ---------- Board-Ansicht (Kanban, wie Todoist-Board-Layout) ----------
+const BOARD_COLS = [
+  { key: "todo", label: "Offen", match: t => !t.done },
+  { key: "today", label: "Heute", match: t => !t.done && t.due === todayStr() },
+  { key: "overdue", label: "Überfällig", match: t => !t.done && t.due && t.due < todayStr() },
+  { key: "done", label: "Erledigt", match: t => t.done },
+];
+
+function renderBoard() {
+  const wrap = $("#boardWrap");
+  wrap.innerHTML = "";
+  const tasks = visibleTasks().filter(task => isInView(task));
+  BOARD_COLS.forEach(col => {
+    const colEl = document.createElement("div");
+    colEl.className = "board-col";
+    const head = document.createElement("div");
+    head.className = "board-col-head";
+    head.textContent = col.label;
+    const items = tasks.filter(col.match);
+    const count = document.createElement("span");
+    count.className = "board-count";
+    count.textContent = items.length;
+    head.appendChild(count);
+    colEl.appendChild(head);
+    const bodyEl = document.createElement("div");
+    bodyEl.className = "board-col-body";
+    items.forEach(t => bodyEl.appendChild(boardCard(t)));
+    if (!items.length) {
+      const e = document.createElement("div");
+      e.className = "board-empty";
+      e.textContent = "—";
+      bodyEl.appendChild(e);
+    }
+    colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("drag-over"); });
+    colEl.addEventListener("dragleave", () => colEl.classList.remove("drag-over"));
+    colEl.addEventListener("drop", e => {
+      e.preventDefault(); colEl.classList.remove("drag-over");
+      const t = state.tasks.find(x => x.id === dragId);
+      if (!t) return;
+      if (col.key === "done") t.done = true;
+      else if (col.key === "todo") t.done = false;
+      else if (col.key === "today") { t.done = false; t.due = todayStr(); }
+      else if (col.key === "overdue") { t.done = false; t.due = fmtLocal(addDays(new Date(), -1)); }
+      save(); render();
+    });
+    colEl.appendChild(bodyEl);
+    wrap.appendChild(colEl);
+  });
+}
+
+function boardCard(task) {
+  const el = document.createElement("div");
+  el.className = "board-card" + (task.done ? " done" : "");
+  el.draggable = true;
+  el.title = "Ziehen zum Verschieben · Doppelklick: bearbeiten";
+  const title = document.createElement("div");
+  title.className = "board-card-title"; title.textContent = task.title;
+  el.appendChild(title);
+  const meta = document.createElement("div");
+  meta.className = "board-card-meta";
+  if (task.priority > 0) {
+    const p = document.createElement("span");
+    p.className = "tag prio-" + task.priority; p.textContent = "⚑";
+    meta.appendChild(p);
+  }
+  if (task.due) {
+    const d = document.createElement("span");
+    const overdue = !task.done && task.due < todayStr();
+    d.className = "tag due" + (overdue ? " overdue" : "") + (task.due === todayStr() ? " today" : "");
+    d.textContent = humanDue(task.due);
+    d.title = task.due;
+    meta.appendChild(d);
+  }
+  (task.labels || []).forEach(lid => {
+    const lb = state.labels.find(x => x.id === lid);
+    if (!lb) return;
+    const l = document.createElement("span");
+    l.className = "tag label-tag"; l.style.color = lb.color; l.textContent = lb.name;
+    meta.appendChild(l);
+  });
+  const subs = task.subtasks || [];
+  if (subs.length) {
+    const s = document.createElement("span");
+    s.className = "tag";
+    s.textContent = subs.filter(x => x.done).length + "/" + subs.length + " ✓";
+    meta.appendChild(s);
+  }
+  if (meta.children.length) el.appendChild(meta);
+  el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
+  el.addEventListener("dblclick", () => openEdit(task.id));
+  return el;
 }
 
 function renderListBody() {
@@ -615,6 +743,26 @@ function taskEl(task) {
     l.append(dot, listName.name);
     meta.appendChild(l);
   }
+  // Unteraufgaben-Zähler (als Untertitel-Zeile unter dem Titel, wie Todoist)
+  const subs = task.subtasks || [];
+  if (subs.length) {
+    const doneSubs = subs.filter(s => s.done).length;
+    const st = document.createElement("div");
+    st.className = "subtask-counter";
+    st.textContent = doneSubs + "/" + subs.length + " Unteraufgaben";
+    if (doneSubs === subs.length) st.classList.add("all-done");
+    body.appendChild(st);
+  }
+  // Labels als Chips
+  (task.labels || []).forEach(lid => {
+    const lb = state.labels.find(x => x.id === lid);
+    if (!lb) return;
+    const l = document.createElement("span");
+    l.className = "tag label-tag";
+    l.style.color = lb.color;
+    l.textContent = lb.name;
+    meta.appendChild(l);
+  });
   if (meta.children.length) body.appendChild(meta);
 
   const actions = document.createElement("div");

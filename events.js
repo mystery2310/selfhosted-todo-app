@@ -40,6 +40,8 @@ $("#addForm").addEventListener("submit", e => {
     listId: parsed.listId || (state.lists.some(l => l.id === state.view) ? state.view : null),
     due: $("#newDue").value || parsed.due || (state.mode === "calendar" ? state.calAnchor : null),
     priority: parsed.priority !== null ? parsed.priority : prioFromField,
+    labels: parsed.labels || [],
+    subtasks: [],
     done: false,
     order: maxOrder + 1,
   });
@@ -71,6 +73,7 @@ function openEdit(id) {
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}" ${task.listId === l.id ? "selected" : ""}>${l.name}</option>`).join("");
   $("#editDialog").showModal();
+  renderSubtaskList(task);
   $("#editTitle").focus();
   $("#editTitle").select();
 }
@@ -88,9 +91,14 @@ $("#editSave").onclick = () => {
 };
 $("#editCancel").onclick = () => $("#editDialog").close();
 $("#editDelete").onclick = () => {
-  if (!confirm("Aufgabe wirklich löschen?")) return;
+  const task = state.tasks.find(t => t.id === editingId);
+  const snapshot = JSON.parse(JSON.stringify(task));
   state.tasks = state.tasks.filter(t => t.id !== editingId);
   save(); $("#editDialog").close(); render();
+  showToast("Aufgabe gelöscht", () => {
+    state.tasks.push(snapshot);
+    save(); render();
+  });
 };
 
 // Enter = Speichern (außer im Notiz-Feld), Quick-Datum-Buttons
@@ -175,9 +183,35 @@ function applyTheme(t) {
 }
 themeBtn.onclick = () => applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
 applyTheme(localStorage.getItem("todo-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+// ---------- Toast / Undo ----------
+let toastTimer = null;
+function showToast(msg, undoFn, duration = 6000) {
+  let t = $("#toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "toast";
+    document.body.appendChild(t);
+  }
+  t.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = msg;
+  t.appendChild(span);
+  if (undoFn) {
+    const btn = document.createElement("button");
+    btn.textContent = "Rückgängig";
+    btn.onclick = () => { undoFn(); hideToast(); };
+    t.appendChild(btn);
+  }
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, duration);
+}
+function hideToast() { $("#toast")?.classList.remove("show"); }
+
 
 // ---------- Modus & Kalender-Steuerung ----------
 $("#modeListBtn").onclick = () => { state.mode = "list"; save(); render(); };
+$("#modeBoardBtn").onclick = () => { state.mode = "board"; save(); render(); };
 $("#modeCalBtn").onclick = () => { state.mode = "calendar"; save(); render(); };
 $("#calWeekBtn").onclick = () => { state.calView = "week"; save(); render(); };
 $("#calMonthBtn").onclick = () => { state.calView = "month"; save(); render(); };
@@ -186,6 +220,36 @@ $("#noDateBtn").onclick = () => { state.noDateOpen = !state.noDateOpen; save(); 
 $("#calPrev").onclick = () => shiftCal(-1);
 $("#calNext").onclick = () => shiftCal(1);
 $("#calToday").onclick = () => { state.calAnchor = todayStr(); save(); render(); };
+
+
+// ---------- Filter & Sortierung ----------
+$("#prioFilter")?.addEventListener("change", e => { state.prioFilter = e.target.value; save(); render(); });
+$("#labelFilter")?.addEventListener("change", e => { state.labelFilter = e.target.value; save(); render(); });
+$("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value; save(); render(); });
+
+// ---------- Labels verwalten ----------
+$("#newLabelBtn")?.addEventListener("click", () => {
+  const name = prompt("Neues Label (z. B. Wichtig, Zuhause):");
+  if (!name || !name.trim()) return;
+  const colors = ["#dc2626", "#d97706", "#16a34a", "#2563eb", "#7c3aed", "#db2777"];
+  const color = colors[state.labels.length % colors.length];
+  state.labels.push({ id: uid(), name: name.trim(), color });
+  save(); render();
+});
+
+// Label-Filter-Optionen bei jedem Render neu füllen
+const _origRender = render;
+render = function () {
+  const sel = $("#labelFilter");
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="all">Alle Labels</option>' +
+      state.labels.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
+    sel.value = state.labelFilter || "all";
+    if (![...sel.options].some(o => o.value === cur)) sel.value = "all";
+  }
+  _origRender();
+};
 
 // ---------- Init ----------
 render();
