@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.8.7";
+window.APP_VERSION = "v0.8.8";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -326,7 +326,8 @@ function boardCard(task) {
   if (meta.children.length) el.appendChild(meta);
   el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
   el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
-  el.addEventListener("dblclick", () => openEdit(task.id));
+  // Klick auf die Karte = Bearbeiten (einheitlich wie im Rest der App)
+  el.addEventListener("click", () => openEdit(task.id));
   return el;
 }
 
@@ -607,6 +608,9 @@ function calChip(task) {
   title.className = "chip-title"; title.textContent = task.title;
   el.append(check, title);
 
+  // Klick auf den Chip = Bearbeiten (einheitlich wie im Rest der App)
+  el.addEventListener("click", () => openEdit(task.id));
+
   const ln = state.lists.find(l => l.id === task.listId);
   if (ln) {
     const dot = document.createElement("span");
@@ -619,13 +623,6 @@ function calChip(task) {
     .filter(Boolean).join(" · ") || task.title;
   el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
   el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
-  // Klick = erledigen, aber Doppelklick (bearbeiten) nicht durch zwei Klicks auslösen
-  let clickTimer = null;
-  el.addEventListener("click", () => {
-    clearTimeout(clickTimer);
-    clickTimer = setTimeout(() => { task.done = !task.done; save(); render(); }, 250);
-  });
-  el.addEventListener("dblclick", () => { clearTimeout(clickTimer); openEdit(task.id); });
   return el;
 }
 
@@ -755,15 +752,11 @@ function buildMonthView() {
       const ln = state.lists.find(l => l.id === t.listId);
       if (ln) ch.style.borderLeftColor = ln.color || "#64748b";
       ch.title = (ln ? ln.name + " · " : "") +
-        "Klick: erledigen · Doppelklick: bearbeiten";
-      let chTimer = null;
+        "Klick: bearbeiten";
+      // Klick auf den Monats-Chip = Bearbeiten (einheitlich wie im Rest der App)
       ch.addEventListener("click", e => {
         e.stopPropagation();
-        clearTimeout(chTimer);
-        chTimer = setTimeout(() => { t.done = !t.done; save(); render(); }, 250);
-      });
-      ch.addEventListener("dblclick", e => {
-        e.stopPropagation(); clearTimeout(chTimer); openEdit(t.id);
+        openEdit(t.id);
       });
       cell.appendChild(ch);
     });
@@ -935,7 +928,7 @@ function taskEl(task) {
     save(); render();
   });
 
-  // double-click zum Bearbeiten
-  el.addEventListener("dblclick", () => openEdit(task.id));
+  // Klick auf die Karte = Bearbeiten (einheitlich wie im Rest der App)
+  el.addEventListener("click", () => openEdit(task.id));
   return el;
 }
