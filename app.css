@@ -11,6 +11,7 @@
     --green: #10b981;
     --radius: 12px;
     --radius-sm: 8px;
+    --radius-check: 6px;
     --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.05);
   }
   [data-theme="dark"] {
@@ -22,6 +23,86 @@
     --accent: #818cf8;
     --accent-soft: #2a2a45;
   }
+
+  /* ---------- Baseline für ALLE Buttons: eine gemeinsame Quelle der Wahrheit.
+       Größenunterschiede kommen nur aus padding/font-size/width/height der jeweiligen Klasse,
+       nie aus Farbe, Radius, Rahmen oder Verhalten. ---------- */
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.2;
+    padding: 7px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    transition: background .12s, border-color .12s, color .12s, filter .12s;
+  }
+  button:hover { border-color: var(--accent); }
+  /* Fokus-Ring: nur für Tastatur-Navigation (:focus-visible), nie die OS-/Browser-Outline.
+     Gilt für Buttons UND für alle Eingabefelder/Dropdowns. */
+  button:focus, button:focus-visible,
+  input:focus, input:focus-visible,
+  select:focus, select:focus-visible,
+  textarea:focus, textarea:focus-visible {
+    outline: none;
+  }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  /* Variante "Ghost": transparent, ohne Rahmen (Navigation, Icon-Aktionen) */
+  button.ghost { border-color: transparent; background: none; }
+  /* Variante "Primary": Akzentfarbe */
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.1); border-color: var(--accent); }
+  /* Variante "Danger" */
+  button.danger-btn { color: var(--danger); }
+  button.danger-btn:hover { border-color: var(--danger); }
+
+  /* ---------- Baseline für ALLE Checkboxen: Quadrat mit abgerundeten Ecken.
+       Zentrale Quelle der Wahrheit – jede Checkbox erbt Form & Verhalten,
+       die Klassen geben nur Größe/Position vor (wie bei den Buttons). ---------- */
+  .check, .chip-check, .subtask-check, .td-check, .dem-check {
+    position: relative;
+    padding: 0;
+    border-style: solid;
+    border-color: var(--text-dim);
+    color: var(--text-dim);
+    border-radius: var(--radius-check);
+    background: none;
+    cursor: pointer;
+    transition: border-color .12s, background .12s;
+  }
+  /* Häkchen: einmal definiert, für alle Checkboxen – mittig im Quadrat.
+     Unsichtbar, solange die Aufgabe offen ist. Erscheint (dezent grau) beim
+     Drüberfahren und wird voll (weiß) erst, wenn die Aufgabe abgehakt ist. */
+  .check::after, .chip-check::after, .subtask-check::after,
+  .td-check::after, .dem-check::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    border: solid currentColor; border-width: 0 2px 2px 0;
+    transform: translate(-50%, -58%) rotate(45deg);
+    opacity: 0; transition: opacity .1s;
+  }
+  .check::after            { width: 5px;  height: 8px; }
+  .chip-check::after       { width: 4px;  height: 6px; }
+  .subtask-check::after    { width: 4px;  height: 7px; }
+  .td-check::after         { width: 6px;  height: 10px; }
+  .dem-check::after        { width: 5px;  height: 8px; }
+  /* Beim Drüberfahren: graues Häkchen (Farbe des Rahmens) */
+  .check:hover::after, .chip-check:hover::after, .subtask-check:hover::after,
+  .td-check:hover::after, .dem-check:hover::after { opacity: 1; }
+  /* Abgehakt: volles weißes Häkchen auf grünem Grund */
+  .task.done .check::after, .cal-chip.done .chip-check::after,
+  .subtask-check.done::after, .td-check.done::after,
+  .dem-card.done .dem-check::after { opacity: 1; border-color: #fff; }
+  /* Hover auch auf erledigten Elementen: Häkchen bleibt weiß */
+  .task.done .check:hover::after, .cal-chip.done .chip-check:hover::after,
+  .subtask-check.done:hover::after, .td-check.done:hover::after,
+  .dem-card.done .dem-check:hover::after { border-color: #fff; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
     font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -32,31 +113,86 @@
   /* ---------- Sidebar ---------- */
   aside {
     width: 240px; background: var(--panel); border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; padding: 16px 10px; gap: 4px;
+    display: flex; flex-direction: column; padding: 16px 10px; gap: 0;
   }
+  #listNav { margin-bottom: 4px; }
+  /* Eigenen Bereich „Aufgabe hinzufügen" ganz oben hervorheben (Todoist) */
+  .accent-btn {
+    color: var(--accent); font-weight: 600; margin-bottom: 10px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .accent-btn:hover { background: var(--accent-soft); }
   .logo { font-weight: 700; font-size: 18px; padding: 4px 12px 16px; display:flex; align-items:center; gap:8px; }
   .logo span { background: var(--accent); color:#fff; width:28px; height:28px; border-radius: var(--radius-sm);
     display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
   .nav-btn {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm);
-    border: none; background: none; color: var(--text); font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+    border-color: transparent; background: none; color: var(--text); font-size: 14px;
     text-align: left; width: 100%;
   }
-  .nav-btn:hover { background: var(--accent-soft); }
+  .nav-btn:hover { background: var(--accent-soft); border-color: transparent; }
   .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  .nav-btn .count { margin-left: auto; font-size: 12px; color: var(--text-dim); }
+  .nav-btn .count { margin-left: auto; font-size: 12px; color: var(--text-dim); flex: none; min-width: 14px; text-align: right; }
   .proj-dot {
     width: 10px; height: 10px; border-radius: 50%; flex: none;
     display: inline-block;
   }
-  .nav-btn .proj-action {
-    margin-left: 4px; display:none; border:none; background:none; cursor:pointer;
-    color: var(--text-dim); font-size: 13px; padding: 0 2px;
+  .proj-symbol {
+    width: 14px; flex: none; text-align: center;
+    font-size: 13px; font-weight: 700; line-height: 1;
+    display: inline-block;
   }
-  .nav-btn .proj-action + .proj-action { margin-left: 0; }
-  .nav-btn:hover .proj-action { display:inline; }
-  .nav-btn:hover .proj-action:hover { color: var(--text); }
-  .nav-btn:hover .proj-action.del:hover { color: var(--danger); }
+  /* ⋯-Button: rechts von der Anzahl; blendet nur ein (opacity) => Anzahl zittert nicht */
+  .nav-btn .proj-more {
+    flex: none; width: 20px; height: 20px; margin-left: 6px;
+    opacity: 0; pointer-events: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm); border: none; background: none;
+    color: var(--text-dim); font-size: 14px; line-height: 1;
+    transition: opacity .12s;
+  }
+  .nav-btn:hover .proj-more {
+    opacity: 1; pointer-events: auto;
+  }
+  .nav-btn .proj-more:disabled { opacity: 0; pointer-events: none; }
+  .nav-btn .proj-more:hover { color: var(--text); background: rgba(0,0,0,.08); }
+  [data-theme="dark"] .nav-btn .proj-more:hover { background: rgba(255,255,255,.1); }
+
+  /* Einheitliches ⋯-Popup-Menü (Todoist-Stil: Kopf, Icons, Gruppen, rote Löschaktion) */
+  .proj-menu {
+    position: fixed; z-index: 1000;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: 0 8px 30px rgba(0,0,0,.25); padding: 6px; min-width: 220px;
+  }
+  .proj-menu .pm-header {
+    display: flex; align-items: center; gap: 9px;
+    padding: 8px 10px 9px; margin-bottom: 2px;
+    font-size: 13px; color: var(--text);
+  }
+  .proj-menu .pm-header b {
+    font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .proj-menu .pm-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex: none;
+  }
+  .proj-menu button {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; text-align: left; border: none; background: none;
+    padding: 8px 10px; font-size: 13px; color: var(--text); border-radius: var(--radius-sm);
+  }
+  .proj-menu button:hover { background: var(--accent-soft); }
+  .proj-menu button.danger { color: var(--danger); }
+  .proj-menu .pm-label { flex: 1; white-space: nowrap; }
+  .proj-menu .pm-hint { font-size: 11px; color: var(--text-dim); }
+  .proj-menu .pm-sep { height: 1px; background: var(--border); margin: 5px 4px; }
+  .proj-menu .pm-ico { color: var(--text-dim); font-size: 14px; width: 18px; text-align: center; flex: none; }
+  .proj-menu button.danger .pm-ico { color: var(--danger); }
+  .proj-menu .pm-chev { margin-left: auto; color: var(--text-dim); font-size: 12px; }
+  .proj-menu button:hover .pm-ico, .proj-menu button:hover .pm-chev { color: inherit; }
+  /* Untermenü „Projektoptionen": klappt innerhalb des Menüs auf (ohne Seitensprung) */
+  .proj-menu .pm-sub-wrap {
+    border-top: 1px solid var(--border); margin: 5px 4px 2px; padding-top: 3px;
+  }
   .section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
     color: var(--text-dim); padding: 16px 12px 6px; }
   #newListBtn { color: var(--accent); }
@@ -78,21 +214,29 @@
   }
   .search:focus { border-color: var(--accent); }
   .icon-btn {
-    border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
-    width: 34px; height: 34px; border-radius: var(--radius-sm); cursor: pointer; font-size: 15px;
+    color: var(--text-dim);
+    width: 34px; height: 34px; padding: 0; font-size: 15px;
     display:inline-flex; align-items:center; justify-content:center;
   }
-  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn:hover { color: var(--accent); }
+  /* Text-Icon-Buttons in der Leiste (z. B. „Heute" im Kalender) brauchen Breite */
+  .toolbar .icon-btn { width: auto; min-width: 34px; padding: 0 12px; font-size: 13px; font-weight: 600; }
 
   .toolbar {
-    display: flex; gap: 8px; padding: 12px 28px; align-items: center; font-size: 13px;
+    display: flex; gap: 6px; padding: 10px 28px; align-items: center; font-size: 13px;
+  }
+  /* Alle Toolbar-Controls auf eine gemeinsame Höhenlinie bringen */
+  .toolbar .chip, .toolbar select, .toolbar button {
+    height: 30px; display: inline-flex; align-items: center;
+    font-size: 12.5px; font-weight: 500; border-radius: var(--radius-sm);
   }
   .chip {
-    padding: 5px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
-    background: var(--panel); color: var(--text-dim); cursor: pointer; font-size: 13px;
+    padding: 0 12px; color: var(--text-dim);
   }
-  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .chip.active:hover { border-color: var(--accent); }
   .chip.warn { color: var(--warn); border-color: var(--warn); }
+  .chip.warn:hover { background: var(--warn); border-color: var(--warn); color: #fff; }
   .chip.warn:hover { background: var(--warn); color: #fff; }
   .toolbar .spacer { flex: 1; }
   .sort-hint { color: var(--text-dim); font-size: 12px; }
@@ -102,7 +246,7 @@
   .task {
     display: flex; align-items: center; gap: 12px; padding: 7px 12px;
     background: transparent; border: none; border-bottom: 1px solid var(--border);
-    border-radius: 0; margin: 0; box-shadow: none; cursor: grab;
+    border-radius: 0; margin: 0; box-shadow: none; cursor: pointer;
     transition: background .1s;
   }
   .task:last-child { border-bottom: none; }
@@ -111,15 +255,11 @@
   .task:hover { background: var(--accent-soft); }
   .task .grip { display: none; }
   .check {
-    width: 18px; height: 18px; min-width: 18px; border-radius: 50%; border: 1.5px solid var(--text-dim);
-    background: none; cursor: pointer; position: relative; flex: none;
+    width: 18px; height: 18px; min-width: 18px; border-width: 1.5px;
+    flex: none;
   }
   .check:hover { border-color: var(--accent); }
   .task.done .check { background: var(--green); border-color: var(--green); }
-  .task.done .check::after {
-    content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 8px;
-    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
   .task-body { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .task-title { font-size: 14px; font-weight: 400; word-break: break-word; }
   .task.p2 .task-title { font-weight: 700; color: var(--danger); }
@@ -139,8 +279,9 @@
   .task-actions { display:flex; gap: 2px; opacity: 0; transition: opacity .15s; }
   .task:hover .task-actions { opacity: 1; }
   .task-actions button {
-    border: none; background: none; color: var(--text-dim); cursor: pointer;
-    font-size: 14px; padding: 4px 6px; border-radius: var(--radius-sm);
+    border-color: transparent; background: none; color: var(--text-dim);
+    font-size: 14px; width: 26px; height: 26px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
   }
   .task-actions button:hover { background: rgba(0,0,0,.06); color: var(--accent); }
   [data-theme="dark"] .task-actions button:hover { background: rgba(255,255,255,.08); }
@@ -151,14 +292,7 @@
     max-width: 420px; margin: 0 auto; line-height: 1.6;
   }
 
-  /* Quick-Add-Hinweise (erkannte Tokens) */
-  .quick-hints { display: flex; gap: 6px; padding: 0 28px 8px; flex-wrap: wrap; }
-  .qh {
-    font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: var(--radius-sm);
-    border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
-  }
-  .qh.qh-date { background: #d97706; border-color: #d97706; color: #fff; }
-  .qh.qh-prio { background: var(--accent); border-color: var(--accent); color: #fff; }
+  /* (Quick-Add-Hinweise entfernt - Eingabefeld nicht mehr sichtbar) */
 
   /* Gruppen-Header in der Geplant-Ansicht */
   .group-header {
@@ -169,11 +303,13 @@
   /* ---------- Kalender ---------- */
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--panel); }
   .seg button {
-    border: none; background: var(--panel); color: var(--text-dim);
-    padding: 7px 14px; font-size: 13px; cursor: pointer;
+    border: none; border-radius: 0; background: var(--panel); color: var(--text-dim);
+    padding: 7px 14px; font-size: 13px;
   }
   .seg button + button { border-left: 1px solid var(--border); }
+  .seg button:hover { background: var(--accent-soft); color: var(--text); }
   .seg button.active { background: var(--accent); color: #fff; }
+  .seg button.active:hover { background: var(--accent); }
   #calWrap { flex: 1; overflow: hidden; padding: 14px 28px 20px; display: flex; gap: 14px; min-height: 0; }
   .cal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
 
@@ -201,12 +337,12 @@
   .week-col.today .week-head .dname { color: var(--accent); }
   .week-col.today .week-head .dnum { background: var(--accent); color: #fff; }
   .week-add {
-    position: absolute; top: 6px; right: 6px; border: none; background: none; cursor: pointer;
-    color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; border-radius: var(--radius-sm);
+    position: absolute; top: 6px; right: 6px; border-color: transparent; background: none;
+    color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; padding: 0;
     opacity: 0; transition: opacity .1s; line-height: 1;
   }
   .week-col:hover .week-add { opacity: 1; }
-  .week-add:hover { background: var(--accent-soft); color: var(--accent); }
+  .week-add:hover { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
   .week-body { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; }
 
   /* Todoist-Stil: flache Zeilen, farbiger Linksrands = Priorität, Kreis-Checkbox */
@@ -226,15 +362,11 @@
   .cal-chip.done { opacity: .55; }
   .cal-chip.done .chip-title { text-decoration: line-through; color: var(--text-dim); }
   .chip-check {
-    width: 14px; height: 14px; min-width: 14px; border-radius: 50%;
-    border: 1.5px solid var(--text-dim); position: relative; flex: none;
+    width: 14px; height: 14px; min-width: 14px; border-width: 1.5px;
+    flex: none;
   }
   .chip-check:hover { border-color: var(--accent); }
   .cal-chip.done .chip-check { background: var(--green); border-color: var(--green); }
-  .cal-chip.done .chip-check::after {
-    content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 7px;
-    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
   .chip-title { flex: 1; min-width: 0; word-break: break-word; }
   .chip-proj-dot {
     width: 8px; height: 8px; border-radius: 50%; flex: none;
@@ -255,12 +387,6 @@
     display: flex; flex-direction: column; gap: 3px;
   }
   .mnum-row { display: flex; align-items: center; justify-content: space-between; }
-  .month-add {
-    border: none; background: none; color: var(--text-dim); cursor: pointer;
-    font-size: 14px; width: 18px; height: 18px; border-radius: var(--radius-sm); opacity: 0; line-height: 1;
-  }
-  .month-cell:hover .month-add { opacity: 1; }
-  .month-add:hover { background: var(--accent-soft); color: var(--accent); }
   .month-cell:hover { background: var(--accent-soft); }
   .month-cell.other { background: var(--bg); }
   .month-cell.other .mnum { color: var(--text-dim); }
@@ -310,10 +436,9 @@
     font-family: inherit;
   }
   #addBtn {
-    padding: 0 22px; border: none; border-radius: var(--radius); background: var(--accent);
-    color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+    padding: 0 22px; background: var(--accent); border-color: var(--accent);
+    color: #fff; font-size: 14px; font-weight: 600;
   }
-  #addBtn:hover { filter: brightness(1.1); }
 
   /* ---------- Modal ---------- */
   dialog {
@@ -343,24 +468,27 @@
   :root { color-scheme: light; }
   dialog textarea { resize: vertical; min-height: 70px; }
   .color-picker { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-  .color-swatch {
-    width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent;
-    cursor: pointer; padding: 0;
+  .symbol-swatch {
+    width: 30px; height: 30px; padding: 0; font-size: 15px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
   }
+  .color-swatch {
+    width: 22px; height: 22px; border-radius: var(--radius-check); border: 2px solid transparent;
+    padding: 0;
+  }
+  .color-swatch:hover { border-color: var(--accent); }
   .color-swatch.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
   .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
-  .dialog-btns button {
-    padding: 8px 18px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; border: 1px solid var(--border);
-    background: var(--panel); color: var(--text);
-  }
+  .dialog-btns button { padding: 8px 18px; font-size: 14px; }
   .dialog-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight:600; }
   .dialog-btns .danger { color: var(--danger); }
+  .dialog-btns .danger:hover { border-color: var(--danger); }
 
   /* Quick-Datum-Buttons im Bearbeiten-Dialog */
   .due-quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .due-quick button {
-    padding: 4px 11px; font-size: 12px; border-radius: var(--radius-sm); cursor: pointer;
-    border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
+    padding: 4px 11px; font-size: 12px;
+    background: var(--bg); color: var(--text-dim);
   }
   .due-quick button:hover { border-color: var(--accent); color: var(--accent); }
   .due-quick button.danger:hover { border-color: var(--danger); color: var(--danger); }
@@ -384,7 +512,7 @@
   .board-empty { text-align: center; color: var(--text-dim); padding: 20px; font-size: 13px; }
   .board-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
-    padding: 8px 10px; cursor: grab; box-shadow: var(--shadow);
+    padding: 8px 10px; cursor: pointer; box-shadow: var(--shadow);
   }
   .board-card.dragging { opacity: .4; }
   .board-card.done .board-card-title { text-decoration: line-through; color: var(--text-dim); }
@@ -405,40 +533,37 @@
     transition: opacity .2s;
   }
   #toast.show { opacity: 1; pointer-events: auto; }
-  #toast button { background: none; border: none; color: var(--accent); font-weight: 700;
-    cursor: pointer; font-size: 13px; }
+  #toast button { background: none; border-color: transparent; color: var(--accent); font-weight: 700;
+    font-size: 13px; }
+  #toast button:hover { border-color: transparent; }
 
   /* Unteraufgaben-Liste im Task-Details-Dialog */
   .subtask-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .subtask-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .subtask-check {
-    width: 16px; height: 16px; min-width: 16px; border-radius: 50%; position: relative;
-    border: 1.5px solid var(--text-dim); background: none; cursor: pointer;
+    width: 16px; height: 16px; min-width: 16px; border-width: 1.5px;
   }
   .subtask-check:hover { border-color: var(--accent); }
   .subtask-check.done { background: var(--green); border-color: var(--green); }
-  .subtask-check.done::after {
-    content: ""; position: absolute; left: 3px; top: 1px; width: 4px; height: 7px;
-    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
   .subtask-title { flex: 1; }
   .subtask-row.done .subtask-title { text-decoration: line-through; color: var(--text-dim); }
-  .subtask-del { background: none; border: none; color: var(--text-dim); cursor: pointer; opacity: 0; transition: opacity .1s; }
+  .subtask-del { background: none; border-color: transparent; color: var(--text-dim); padding: 2px 6px; opacity: 0; transition: opacity .1s; }
+  .subtask-del:hover { border-color: transparent; color: var(--danger); }
   .subtask-row:hover .subtask-del { opacity: 1; }
   .subtask-add { margin-top: 6px; }
   .subtask-add-row { display: flex; gap: 8px; margin-top: 4px; }
   .subtask-add-row input { flex: 1; }
   .subtask-add-row button {
-    background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm);
-    width: 34px; cursor: pointer; font-size: 15px;
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    width: 34px; padding: 0; font-size: 15px;
   }
 
   /* Label-Chips im Task-Details-Dialog */
   .label-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .label-chip {
-    border: 1px solid var(--border); border-radius: var(--radius-sm); background: none;
-    padding: 3px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
+    background: none; padding: 3px 12px; font-size: 12px;
   }
+  .label-chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .label-picker .hint { font-size: 12px; color: var(--text-dim); }
 
   @media (max-width: 640px) {
@@ -451,21 +576,21 @@
   /* ---------- Alle Auswahlfelder im App-Stil (kein natives Browser-Look) ---------- */
   select {
     appearance: none; -webkit-appearance: none; -moz-appearance: none;
-    padding: 5px 26px 5px 10px;
+    padding: 0 26px 0 10px;
     border: 1px solid var(--border); border-radius: var(--radius-sm);
     background-color: var(--panel); color: var(--text);
-    font-size: 13px; font-family: inherit; cursor: pointer; outline: none;
+    font-size: 12.5px; font-family: inherit; cursor: pointer; outline: none;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23a1a1aa' stroke-width='1.6' stroke-linecap='round'/></svg>");
-    background-repeat: no-repeat; background-position: right 9px center;
+    background-repeat: no-repeat; background-position: right 8px center;
   }
   select:hover { border-color: var(--accent); }
   select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   select option { background: var(--panel); color: var(--text); }
 
   .mini-select {
-    padding: 5px 26px 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-    background-color: var(--panel); color: var(--text-dim); font-size: 12px; cursor: pointer;
-    outline: none;
+    padding: 0 26px 0 10px; height: 30px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background-color: var(--panel); color: var(--text-dim); font-size: 12.5px; cursor: pointer;
+    outline: none; background-repeat: no-repeat; background-position: right 8px center;
   }
   .mini-select:hover { border-color: var(--accent); color: var(--text); }
   .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
@@ -487,34 +612,30 @@
   .td-proj:empty::before { content: ""; }
   .td-head-actions { margin-left: auto; display: flex; gap: 4px; }
   .td-head-actions button {
-    width: 30px; height: 30px; border: none; border-radius: var(--radius-sm); background: none;
-    color: var(--text-dim); font-size: 15px; cursor: pointer; line-height: 1;
+    width: 30px; height: 30px; padding: 0; border-color: transparent; background: none;
+    color: var(--text-dim); font-size: 15px; line-height: 1;
   }
-  .td-head-actions button:hover { background: var(--accent-soft); color: var(--text); }
+  .td-head-actions button:hover { background: var(--accent-soft); border-color: transparent; color: var(--text); }
   .td-menu {
     position: absolute; right: 18px; top: 46px; z-index: 10;
     background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     box-shadow: 0 8px 30px rgba(0,0,0,.2); padding: 6px; min-width: 160px;
   }
   .td-menu button {
-    display: block; width: 100%; text-align: left; border: none; background: none;
-    padding: 8px 10px; font-size: 13px; color: var(--text); border-radius: var(--radius-sm); cursor: pointer;
+    display: block; width: 100%; text-align: left; border-color: transparent; background: none;
+    padding: 8px 10px; font-size: 13px; color: var(--text);
   }
-  .td-menu button:hover { background: var(--accent-soft); }
+  .td-menu button:hover { background: var(--accent-soft); border-color: transparent; }
   .td-menu button.danger { color: var(--danger); }
   .td-body { display: flex; min-height: 0; overflow: hidden; }
   .td-main { flex: 1; min-width: 0; padding: 4px 20px 20px; overflow-y: auto; }
   .td-title-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
   .td-check {
-    width: 22px; height: 22px; min-width: 22px; border-radius: 50%; margin-top: 6px;
-    border: 1.6px solid var(--text-dim); background: none; cursor: pointer; position: relative;
+    width: 22px; height: 22px; min-width: 22px; border-width: 1.6px;
+    margin-top: 6px;
   }
   .td-check:hover { border-color: var(--accent); }
   .td-check.done { background: var(--green); border-color: var(--green); }
-  .td-check.done::after {
-    content: ""; position: absolute; left: 5px; top: 2px; width: 6px; height: 10px;
-    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
   .td-title {
     flex: 1; border: none !important; background: none !important; box-shadow: none !important;
     font-size: 22px !important; font-weight: 700; padding: 4px 2px !important; border-radius: var(--radius-sm);
@@ -527,10 +648,10 @@
   }
   .td-desc:focus { background: var(--bg); border-radius: var(--radius-sm); }
   .td-addline {
-    border: none; background: none; color: var(--text-dim); font-size: 14px;
-    padding: 8px 2px; cursor: pointer; text-align: left;
+    border-color: transparent; background: none; color: var(--text-dim); font-size: 14px;
+    padding: 8px 2px; text-align: left;
   }
-  .td-addline:hover { color: var(--accent); }
+  .td-addline:hover { color: var(--accent); border-color: transparent; }
   .td-comments { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
   .comment-list { display: flex; flex-direction: column; gap: 10px; }
   .comment-item {
@@ -538,9 +659,10 @@
   }
   .comment-item .comment-text { flex: 1; color: var(--text); line-height: 1.45; }
   .comment-item .comment-del {
-    border: none; background: none; color: var(--text-dim); cursor: pointer; font-size: 13px;
-    opacity: 0; transition: opacity .1s;
+    border-color: transparent; background: none; color: var(--text-dim); font-size: 13px;
+    padding: 2px 6px; opacity: 0; transition: opacity .1s;
   }
+  .comment-item .comment-del:hover { border-color: transparent; color: var(--danger); }
   .comment-item:hover .comment-del { opacity: 1; }
   .comment-input-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   .comment-avatar {
@@ -594,27 +716,18 @@
   .dem-card.dragging { opacity: .4; }
   .dem-top { display: flex; align-items: flex-start; gap: 10px; }
   .dem-check {
-    width: 18px; height: 18px; min-width: 18px; border-radius: 50%;
-    border: 1.5px solid var(--text-dim); background: none; cursor: pointer;
-    margin-top: 1px; position: relative;
+    width: 18px; height: 18px; min-width: 18px; border-width: 1.5px;
+    margin-top: 1px;
   }
   .dem-check:hover { border-color: var(--accent); }
   .dem-card.done .dem-check { background: var(--green); border-color: var(--green); }
-  .dem-card.done .dem-check::after {
-    content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 8px;
-    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
-  }
   .dem-title { font-size: 14px; font-weight: 500; word-break: break-word; flex: 1; }
   .dem-card.p2 .dem-title { font-weight: 700; }
   .dem-card.done .dem-title { text-decoration: line-through; color: var(--text-dim); }
   .dem-meta { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-left: 28px; }
   .dem-meta-item { font-size: 12px; color: var(--text-dim); }
   .dem-meta-item.overdue { color: var(--danger); font-weight: 600; }
-  .dem-add {
-    border: none; background: none; color: var(--text-dim); font-size: 13px;
-    text-align: left; padding: 6px 8px; cursor: pointer; border-radius: var(--radius-sm);
-  }
-  .dem-add:hover { color: var(--accent); background: var(--accent-soft); }
+  /* (＋ Aufgabe hinzufügen unten je Spalte entfernt) */
 
   /* ---------- Kalender: Spalten-Layout wie Demnächst ---------- */
   .cal-cols {
@@ -630,10 +743,10 @@
   /* ---------- Erledigt-Sektion (einklappbar wie bei Todoist) ---------- */
   .done-sep { margin: 10px 0 6px; }
   .done-toggle {
-    border: none; background: none; color: var(--text-dim); font-size: 13px;
-    font-weight: 600; cursor: pointer; padding: 6px 4px; font-family: inherit;
+    border-color: transparent; background: none; color: var(--text-dim); font-size: 13px;
+    font-weight: 600; padding: 6px 4px;
   }
-  .done-toggle:hover { color: var(--text); }
+  .done-toggle:hover { color: var(--text); border-color: transparent; }
 
   /* ---------- Bestätigungs-Dialog (App-Stil) ---------- */
   .confirm-text { font-size: 14px; color: var(--text-dim); margin-top: 6px; line-height: 1.5; }

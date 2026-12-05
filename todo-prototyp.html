@@ -11,6 +11,8 @@
 <aside>
   <div class="logo"><span>✓</span><b>ToDo</b></div>
 
+  <button class="nav-btn accent-btn" id="newTaskBtn"><span class="label-text">＋ Aufgabe hinzufügen</span></button>
+
   <button class="nav-btn" data-view="inbox">
     <span class="label-text">Inbox</span>
     <span class="count" id="countInbox"></span>
@@ -32,7 +34,7 @@
     <span class="count" id="countOverdue"></span>
   </button>
 
-  <div class="section-label">Projekte</div>
+  <div class="section-label">Meine Projekte</div>
   <div id="listNav"></div>
   <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neues Projekt</span></button>
 
@@ -95,18 +97,13 @@
   <div id="boardWrap" style="display:none"></div>
   <div id="calWrap" style="display:none"></div>
 
-  <div id="quickHints" class="quick-hints" style="display:none"></div>
 
-  <form id="addForm" autocomplete="off">
-    <input type="text" id="newTitle" placeholder="Neue Aufgabe… z. B. „Report morgen !2 @Arbeit“ (Enter zum Hinzufügen)" required>
-    <select id="newPriority" title="Priorität">
-      <option value="0">Keine</option>
-      <option value="1">Wichtig</option>
-      <option value="2">Dringend</option>
-    </select>
-    <input type="date" id="newDue" title="Fällig am">
-    <input type="text" id="newDesc" placeholder="Notiz (optional)" style="display:none">
-    <button type="submit" id="addBtn">＋ Hinzufügen</button>
+  <form id="addForm" autocomplete="off" style="display:none" aria-hidden="true">
+    <input type="text" id="newTitle" required>
+    <select id="newPriority"><option value="0">Keine</option><option value="1">Wichtig</option><option value="2">Dringend</option></select>
+    <input type="date" id="newDue">
+    <input type="text" id="newDesc" style="display:none">
+    <button type="submit" id="addBtn"></button>
   </form>
 </main>
 
@@ -213,6 +210,21 @@
     <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb" title="Blau"></button>
     <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" title="Violett"></button>
     <button type="button" class="color-swatch" data-color="#db2777" style="background:#db2777" title="Pink"></button>
+  </div>
+  <label>Symbol</label>
+  <div id="symbolPicker" class="color-picker small">
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="" title="Kein Symbol"></button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="#" title="Raute">#</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="✓" title="Haken">✓</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="★" title="Stern">★</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="☆" title="Offener Stern">☆</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="❤" title="Herz">❤</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="⚡" title="Blitz">⚡</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="☀" title="Sonne">☀</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="🏠" title="Haus">🏠</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="✈" title="Flugzeug">✈</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="🎯" title="Ziel">🎯</button>
+    <button type="button" class="color-swatch symbol-swatch" data-symbol="📁" title="Ordner">📁</button>
   </div>
   <div class="dialog-btns">
     <button type="button" id="listCancel">Abbrechen</button>

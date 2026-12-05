@@ -82,13 +82,13 @@ let editingId = null;
 // ---------- View helpers ----------
 const $ = sel => document.querySelector(sel);
 
-function isInView(task, listId) {
+function isInView(task) {
   if (state.view === "all") return true;
   if (state.view === "inbox") return !task.listId;
   if (state.view === "today") return task.due === todayStr();
   if (state.view === "upcoming") return true; // Geplant: alles, inkl. Aufgaben ohne Datum
   if (state.view === "overdue") return task.due && task.due < todayStr();
-  return task.listId === listId; // eigenes Projekt
+  return task.listId === state.view; // eigenes Projekt
 }
 
 // ---------- Quick Add Parser (Mini-Tokens, inspiriert von Todoist) ----------
@@ -234,16 +234,20 @@ function renderSidebar() {
     const btn = document.createElement("button");
     btn.className = "nav-btn" + (state.mode === "list" && state.view === l.id ? " active" : "");
     const c = open.filter(t => t.listId === l.id).length;
-    btn.innerHTML = `<span class="proj-dot" style="background:${l.color || "#64748b"}"></span><span class="label-text"></span><span class="count">${c || ""}</span>`;
+    // Symbol: Emoji/Zeichen im farbigen Punkt; ohne Symbol klassischer Punkt
+    const sym = l.symbol || "";
+    const mark = sym
+      ? `<span class="proj-symbol" style="color:${l.color || "#64748b"}">${sym}</span>`
+      : `<span class="proj-dot" style="background:${l.color || "#64748b"}"></span>`;
+    btn.innerHTML = `${mark}<span class="label-text"></span><span class="count">${c || ""}</span><span class="proj-more" title="Mehr">⋯</span>`;
     btn.children[1].textContent = l.name;
-    const edit = document.createElement("button");
-    edit.className = "proj-action"; edit.textContent = "✎"; edit.title = "Projekt bearbeiten";
-    edit.onclick = e => { e.stopPropagation(); openListDialog(l.id); };
-    const del = document.createElement("button");
-    del.className = "proj-action del"; del.textContent = "✕"; del.title = "Projekt löschen";
-    del.onclick = e => { e.stopPropagation(); deleteList(l.id); };
-    btn.append(edit, del);
     btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
+    // ⋯-Menü (Bearbeiten / Löschen) wie beim Edit-Dialog
+    const more = btn.querySelector(".proj-more");
+    more.addEventListener("pointerdown", e => e.stopPropagation());
+    more.onclick = e => { e.stopPropagation(); openProjMenu(more, l.id); };
+    // Klick auf die Anzahl = gleiches ⋯-Menü (wie Todoist)
+    btn.querySelector(".count").onclick = e => { e.stopPropagation(); openProjMenu(e.target, l.id); };
     nav.appendChild(btn);
   });
 
@@ -446,13 +450,7 @@ function demColumn(iso, tasks, isOverdue) {
   body.className = "dem-body";
   tasks.forEach(t => body.appendChild(demCard(t)));
 
-  // ＋ Aufgabe hinzufügen (pro Spalte, wie Todoist)
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "dem-add";
-  add.textContent = "＋ Aufgabe hinzufügen";
-  add.onclick = () => { $("#newDue").value = iso; $("#newTitle").focus(); };
-  col.append(body, add);
+  col.append(body);
 
   // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
@@ -602,13 +600,6 @@ function buildNoDateColumn(undated) {
   }
   col.appendChild(body);
 
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "dem-add";
-  add.textContent = "＋ Aufgabe hinzufügen";
-  add.onclick = () => { $("#newDue").value = ""; $("#newTitle").focus(); };
-  col.appendChild(add);
-
   // Drop => Datum entfernen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
   col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
@@ -633,8 +624,7 @@ function calTasks() {
 
 // Schnell-Hinzufügen mit Datum vorbelegt (analog Todoist: Tag anklicken)
 function quickAdd(iso) {
-  $("#newDue").value = iso;
-  $("#newTitle").focus();
+  if ($("#newDue")) $("#newDue").value = iso;
 }
 
 function calChip(task) {
@@ -729,14 +719,6 @@ function calColumn(label, tasks, isOverdue, isToday, iso) {
   tasks.forEach(t => body.appendChild(demCard(t)));
   col.appendChild(body);
 
-  // ＋ Aufgabe hinzufügen
-  const add = document.createElement("button");
-  add.type = "button";
-  add.className = "dem-add";
-  add.textContent = "＋ Aufgabe hinzufügen";
-  add.onclick = () => { $("#newDue").value = iso || (isToday ? todayStr() : ""); $("#newTitle").focus(); };
-  col.appendChild(add);
-
   // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
   col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
@@ -777,11 +759,7 @@ function buildMonthView() {
     const num = document.createElement("div");
     num.className = "mnum";
     num.textContent = day.getDate();
-    const add = document.createElement("button");
-    add.className = "month-add"; add.textContent = "+";
-    add.title = "Aufgabe an diesem Tag anlegen";
-    add.addEventListener("click", e => { e.stopPropagation(); quickAdd(iso); });
-    numRow.append(num, add);
+    numRow.append(num);
     cell.appendChild(numRow);
 
     const dayTasks = calTasks().filter(t => t.due === iso);
@@ -943,15 +921,16 @@ function taskEl(task) {
 
   const actions = document.createElement("div");
   actions.className = "task-actions";
-  const editBtn = document.createElement("button");
-  editBtn.textContent = "✎"; editBtn.title = "Bearbeiten";
-  editBtn.onclick = () => openEdit(task.id);
-  const delBtn = document.createElement("button");
-  delBtn.className = "del"; delBtn.textContent = "×"; delBtn.title = "Löschen";
-  delBtn.onclick = () => { state.tasks = state.tasks.filter(t => t.id !== task.id); save(); render(); };
-  actions.append(editBtn, delBtn);
+  const menuBtn = document.createElement("button");
+  menuBtn.textContent = "⋯"; menuBtn.title = "Mehr";
+  menuBtn.addEventListener("pointerdown", e => e.stopPropagation());
+  menuBtn.onclick = e => { e.stopPropagation(); openProjMenu(menuBtn, task.id, "task"); };
+  actions.append(menuBtn);
 
   el.append(check, body, actions);
+
+  // Rechtsklick auf die Task-Zeile => gleiches ⋯-Menü
+  el.addEventListener("contextmenu", e => { e.preventDefault(); openProjMenu(el, task.id, "task"); });
 
   // drag & drop
   el.addEventListener("dragstart", e => { dragId = task.id; el.classList.add("dragging"); });

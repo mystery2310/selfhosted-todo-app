@@ -39,10 +39,11 @@ function renderQuickHints(raw) {
   box.style.display = "flex";
 }
 
-$("#newTitle").addEventListener("input", e => renderQuickHints(e.target.value));
+if ($("#newTitle")) $("#newTitle").addEventListener("input", e => renderQuickHints(e.target.value));
 
 $("#addForm").addEventListener("submit", e => {
   e.preventDefault();
+  if (!$("#newTitle")) return;
   const parsed = parseQuickAdd($("#newTitle").value);
   const title = parsed.title;
   if (!title) return;
@@ -63,11 +64,11 @@ $("#addForm").addEventListener("submit", e => {
     order: maxOrder + 1,
   });
   save();
-  $("#newTitle").value = ""; $("#newDue").value = ""; $("#newDesc").value = "";
-  $("#newPriority").value = "0";
-  $("#quickHints").style.display = "none";
+  if ($("#newTitle")) { $("#newTitle").value = ""; $("#newDue").value = ""; $("#newDesc").value = ""; }
+  if ($("#newPriority")) $("#newPriority").value = "0";
+  if ($("#quickHints")) $("#quickHints").style.display = "none";
   render();
-  $("#newTitle").focus();
+  if ($("#newTitle")) $("#newTitle").focus();
 });
 
 // ---------- Überfällig: alle auf heute verschieben ----------
@@ -108,9 +109,38 @@ function updateCheck() {
   const t = openTask();
   $("#tdCheck").classList.toggle("done", !!t?.done);
 }
+function createTaskFromDraft() {
+  const title = $("#editTitle").value.trim();
+  if (!title) return null;
+  const listSel = $("#editList").value;
+  const t = {
+    id: uid(), title,
+    desc: $("#editDesc").value.trim(),
+    listId: listSel || null,
+    due: $("#editDue").value || null,
+    time: null,
+    priority: parseInt($("#editPriority").value, 10) || 0,
+    labels: [], subtasks: [], comments: [],
+    done: false,
+    order: Math.max(-1, ...state.tasks.map(x => x.order ?? 0)) + 1,
+  };
+  state.tasks.push(t);
+  save();
+  return t;
+}
 
 // Titel / Notiz: bei Enter oder Blur speichern
 $("#editTitle").addEventListener("change", e => {
+  if (editingId === null) { // neuer Task-Dialog: Titel ist der Schlüssel => anlegen
+    const t = createTaskFromDraft();
+    if (t) {
+      editingId = t.id;
+      const ln = state.lists.find(l => l.id === t.listId);
+      $("#tdProj").textContent = ln ? "# " + ln.name : "Ohne Projekt";
+      render();
+    }
+    return;
+  }
   const t = openTask(); if (!t) return;
   t.title = e.target.value.trim() || t.title;
   e.target.value = t.title;
@@ -120,18 +150,22 @@ $("#editTitle").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
 });
 $("#editDesc").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.desc = e.target.value.trim(); save(); render();
 });
 $("#editDue").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.due = e.target.value || null; save(); render();
 });
 $("#editPriority").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.priority = parseInt(e.target.value, 10); save(); render();
 });
 $("#editList").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.listId = e.target.value || null;
   const ln = state.lists.find(l => l.id === t.listId);
@@ -301,14 +335,52 @@ function openListDialog(id) {
     s.classList.toggle("selected", sel);
   });
   if (!matched) swatches[0].classList.add("selected");
+  // Symbol-Auswahl (leer = kein Symbol / klassischer Punkt)
+  const symWanted = p ? (p.symbol || "") : "";
+  let symMatched = false;
+  document.querySelectorAll("#symbolPicker .symbol-swatch").forEach(s => {
+    const sel = (s.dataset.symbol || "") === symWanted;
+    if (sel && s.dataset.symbol) symMatched = true;
+    s.classList.toggle("selected", sel);
+  });
+  if (!symMatched) {
+    const none = document.querySelector('#symbolPicker .symbol-swatch[data-symbol=""]');
+    if (none) none.classList.add("selected");
+  }
   $("#listDialog").showModal();
 }
 
 $("#newListBtn").onclick = () => openListDialog(null);
+// „＋ Aufgabe hinzufügen" (Sidebar, wie Todoist): leerer Bearbeitungsdialog
+$("#newTaskBtn").onclick = () => {
+  editingId = null;
+  $("#tdCheck").classList.remove("done");
+  $("#tdProj").textContent = "Neue Aufgabe";
+  $("#editTitle").value = "";
+  $("#editDesc").value = "";
+  $("#editDue").value = "";
+  $("#editPriority").value = "0";
+  const sel = $("#editList");
+  sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
+    state.lists.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
+  renderSubtaskList({ subtasks: [] });
+  renderLabelPicker({ labels: [] });
+  renderComments({ comments: [] });
+  $("#subtaskAddRow").style.display = "none";
+  $("#tdMenu").style.display = "none";
+  $("#editDialog").showModal();
+  $("#editTitle").focus();
+};
 $("#colorPicker").addEventListener("click", e => {
   const s = e.target.closest(".color-swatch");
   if (!s) return;
   document.querySelectorAll("#colorPicker .color-swatch").forEach(x => x.classList.remove("selected"));
+  s.classList.add("selected");
+});
+$("#symbolPicker").addEventListener("click", e => {
+  const s = e.target.closest(".symbol-swatch");
+  if (!s) return;
+  document.querySelectorAll("#symbolPicker .symbol-swatch").forEach(x => x.classList.remove("selected"));
   s.classList.add("selected");
 });
 $("#listSave").onclick = () => {
@@ -316,11 +388,13 @@ $("#listSave").onclick = () => {
   if (!name) return;
   const sel = document.querySelector("#colorPicker .color-swatch.selected");
   const color = sel ? sel.dataset.color : "#64748b";
+  const symSel = document.querySelector("#symbolPicker .symbol-swatch.selected");
+  const symbol = symSel ? (symSel.dataset.symbol || "") : "";
   if (editingListId) {
     const p = state.lists.find(x => x.id === editingListId);
-    if (p) { p.name = name; p.color = color; }
+    if (p) { p.name = name; p.color = color; p.symbol = symbol; }
   } else {
-    state.lists.push({ id: uid(), name, color });
+    state.lists.push({ id: uid(), name, color, symbol });
   }
   editingListId = null;
   save(); $("#listDialog").close(); render();
@@ -375,6 +449,148 @@ function showToast(msg, undoFn, duration = 6000) {
   toastTimer = setTimeout(hideToast, duration);
 }
 function hideToast() { $("#toast")?.classList.remove("show"); }
+
+// ---------- ⋯-Menü für Aufgaben & Projekte (Todoist-Stil: Gruppen, Icons, Trenner) ----------
+let projMenuEl = null;
+function closeProjMenu() {
+  if (projMenuEl) { projMenuEl.remove(); projMenuEl = null; }
+  document.removeEventListener("pointerdown", closeProjMenu, true);
+}
+function openProjMenu(anchor, id, kind) {
+  closeProjMenu();
+  const m = document.createElement("div");
+  m.className = "proj-menu";
+
+  // Item-Helfer: Icon + Label, optional Danger, optional Shortcut-Hinweis, optional Chevron
+  const addBtn = (parent, icon, label, cls, fn, hint, chev) => {
+    const b = document.createElement("button");
+    if (cls) b.className = cls;
+    const ic = document.createElement("span");
+    ic.className = "pm-ico"; ic.textContent = icon;
+    const tx = document.createElement("span");
+    tx.className = "pm-label"; tx.textContent = label;
+    b.append(ic, tx);
+    if (hint) {
+      const h = document.createElement("span");
+      h.className = "pm-hint"; h.textContent = hint;
+      b.appendChild(h);
+    }
+    if (chev) {
+      const c = document.createElement("span");
+      c.className = "pm-chev"; c.textContent = "›";
+      b.appendChild(c);
+    }
+    if (fn) b.onclick = () => { closeProjMenu(); fn(); };
+    parent.appendChild(b);
+    return b;
+  };
+  const addSep = parent => {
+    const s = document.createElement("div");
+    s.className = "pm-sep";
+    parent.appendChild(s);
+  };
+  const addHeader = (parent, icon, title, color) => {
+    const h = document.createElement("div");
+    h.className = "pm-header";
+    if (color) {
+      const d = document.createElement("span");
+      d.className = "pm-dot"; d.style.background = color;
+      h.appendChild(d);
+    } else if (icon) {
+      const ic = document.createElement("span");
+      ic.className = "pm-ico"; ic.textContent = icon;
+      h.appendChild(ic);
+    }
+    const t = document.createElement("b");
+    t.textContent = title;
+    h.appendChild(t);
+    parent.appendChild(h);
+  };
+
+  // Haupt- und Untermenü-Container (Todoist: Untermenü erscheint rechts daneben)
+  const main = document.createElement("div");
+  main.className = "pm-main";
+  m.appendChild(main);
+
+  if (kind === "task") {
+    const t = state.tasks.find(x => x.id === id);
+    const list = t && t.listId && state.lists.find(l => l.id === t.listId);
+    // Kopfzeile: Aufgabe im Projekt-Kontext (wie Todoist „In …")
+    addHeader(main, "✓", t ? t.title : "Aufgabe", list ? list.color : null);
+    addBtn(main, "✎", "Bearbeiten", "", () => openEdit(id));
+    addBtn(main, "⧉", "Duplizieren", "", () => {
+      if (!t) return;
+      const copy = JSON.parse(JSON.stringify(t));
+      copy.id = uid(); copy.title = t.title + " (Kopie)";
+      copy.done = false; copy.order = (t.order ?? 0) + 0.5;
+      state.tasks.push(copy); save(); render();
+    });
+    addSep(main);
+    addBtn(main, "✓", t && t.done ? "Wieder öffnen" : "Erledigt", "", () => {
+      if (!t) return;
+      t.done = !t.done; save(); render();
+    });
+    addSep(main);
+    addBtn(main, "🗑", "Löschen", "danger", () => {
+      if (!t) return;
+      const snapshot = JSON.parse(JSON.stringify(t));
+      state.tasks = state.tasks.filter(x => x.id !== id);
+      save(); render();
+      showToast("Aufgabe gelöscht", () => { state.tasks.push(snapshot); save(); render(); });
+    });
+  } else {
+    const l = state.lists.find(x => x.id === id);
+    // Kopfzeile: farbiges Symbol + Projektname (wie Todoist)
+    addHeader(main, l && l.symbol ? l.symbol : "#", l ? l.name : "Projekt", l ? (l.color || "#64748b") : null);
+    // Haupt-Gruppe (ohne Kopf, wie Todoist-Overlay)
+    addBtn(main, "＋", "Aufgabe hinzufügen", "", () => {
+      state.view = id; state.mode = "list"; save(); render();
+      $("#newTaskBtn").click();
+    });
+    addBtn(main, "✎", "Bearbeiten", "", () => openListDialog(id));
+    addBtn(main, "⧉", "Duplizieren", "", () => {
+      if (!l) return;
+      const copy = { id: uid(), name: l.name + " (Kopie)", color: l.color, symbol: l.symbol };
+      state.lists.push(copy);
+      save(); render();
+    });
+    addSep(main);
+    // Untermenü „Projektoptionen": klappt im Menü selbst auf (ohne sub-mode-CSS-Trick)
+    const subWrap = document.createElement("div");
+    subWrap.className = "pm-sub-wrap";
+    subWrap.style.display = "none";
+    const optBtn = addBtn(main, "⚙", "Projektoptionen", "", () => {
+      const open = subWrap.style.display === "none";
+      subWrap.style.display = open ? "block" : "none";
+      optBtn.querySelector(".pm-chev").textContent = open ? "⌄" : "›";
+    }, null, true);
+    addBtn(subWrap, "✓", "Erledigt anzeigen", "", () => {
+      state.filter = "all"; save(); render();
+    });
+    addBtn(subWrap, "⧉", "Duplizieren", "", () => {
+      if (!l) return;
+      const copy = { id: uid(), name: l.name + " (Kopie)", color: l.color, symbol: l.symbol };
+      state.lists.push(copy); save(); render();
+    });
+    main.appendChild(subWrap);
+    addSep(main);
+    addBtn(main, "🗑", "Löschen", "danger", () => deleteList(id));
+  }
+  document.body.appendChild(m);
+  // Position unter dem Auslöser, am unteren/randigen ausweichen
+  const r = anchor.getBoundingClientRect();
+  const mw = 220, mh = m.offsetHeight || 80;
+  let left = Math.min(r.left, window.innerWidth - mw - 8);
+  let top = r.bottom + 4;
+  if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 4);
+  m.style.left = left + "px";
+  m.style.top = top + "px";
+  projMenuEl = m;
+  // Schließen bei Klick außerhalb
+  setTimeout(() => document.addEventListener("pointerdown", e => {
+    if (!m.contains(e.target)) closeProjMenu();
+  }, true), 0);
+}
 
 
 // ---------- Modus & Kalender-Steuerung ----------
