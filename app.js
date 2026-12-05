@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.8.4";
+window.APP_VERSION = "v0.8.5";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -382,7 +382,7 @@ function renderListBody() {
       const undated = state.tasks.filter(t => !t.done && !t.due);
       const nodateCol = buildNoDateColumn(undated);
       nodateCol.classList.replace("cal-col", "dem-col");
-      wrap.insertBefore(nodateCol, wrap.firstChild);
+      wrap.appendChild(nodateCol); // rechts, direkt neben dem letzten Tag
     }
     sorted.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], true)));
     rest.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], false)));
@@ -407,13 +407,14 @@ function demColumn(iso, tasks, isOverdue) {
   const d = parseISO(iso);
   const label = document.createElement("span");
   label.className = "dem-head-label";
+  const dayName = DAY_NAMES[(d.getDay() + 6) % 7];
   if (iso === today) {
     label.innerHTML = "";
-    label.textContent = d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
+    label.textContent = dayName + " " + d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
   } else if (iso < today) {
     label.textContent = "Überfällig";
   } else {
-    label.textContent = d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
+    label.textContent = dayName + " " + d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
   }
   const count = document.createElement("span");
   count.className = "dem-count";
@@ -541,9 +542,9 @@ function renderCalendar() {
   if (state.calView === "week") viewEl = buildWeekView();
   else if (state.calView === "month") viewEl = buildMonthView();
   else viewEl = buildAgendaView();
-  // "Ohne Datum"-Spalte (gleiche Optik & Verhalten wie übrige Spalten), vorangestellt
+  // "Ohne Datum"-Spalte (gleiche Optik & Verhalten wie übrige Spalten), ganz rechts
   if (state.noDateOpen && state.calView !== "month") {
-    viewEl.insertBefore(buildNoDateColumn(undated), viewEl.firstChild);
+    viewEl.appendChild(buildNoDateColumn(undated));
   }
   main.appendChild(viewEl);
   wrap.appendChild(main);
@@ -685,7 +686,7 @@ function buildWeekView() {
     const day = addDays(start, i);
     const iso = fmtLocal(day);
     const items = groups[iso] || [];
-    const label = day.getDate() + ". " + MONTH_SHORT[day.getMonth()];
+    const label = DAY_NAMES[(day.getDay() + 6) % 7] + " " + day.getDate() + ". " + MONTH_SHORT[day.getMonth()];
     wrap.appendChild(calColumn(label, items, false, iso === today, iso));
   }
 
@@ -841,10 +842,11 @@ function buildAgendaView() {
 
   keys.forEach(iso => {
     const d = parseISO(iso);
+    const dayName = DAY_NAMES[(d.getDay() + 6) % 7];
     let label;
-    if (iso === t) label = d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
+    if (iso === t) label = dayName + " " + d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
     else if (iso < t) label = "Überfällig";
-    else label = d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
+    else label = dayName + " " + d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
     wrap.appendChild(calColumn(label, groups[iso], iso < t, iso === t, iso));
   });
 
