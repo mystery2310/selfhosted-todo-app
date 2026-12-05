@@ -589,7 +589,8 @@ function taskEl(task) {
   if (task.priority > 0) {
     const p = document.createElement("span");
     p.className = "tag prio-" + task.priority;
-    p.textContent = task.priority === 1 ? "Wichtig" : "Dringend";
+    p.title = "Priorität " + (task.priority === 2 ? "4 (rot, dringend)" : "3 (orange, wichtig)");
+    p.textContent = task.priority === 2 ? "⚑" : "⚑"; // Todoist: Fahnen-Icon, Farbe über CSS
     meta.appendChild(p);
   }
   if (task.due) {
