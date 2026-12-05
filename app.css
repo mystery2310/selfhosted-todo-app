@@ -854,7 +854,9 @@
   }
   .comment-item .comment-del:hover { border-color: transparent; color: var(--danger); }
   .comment-item:hover .comment-del { opacity: 1; }
-  .comment-input-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  /* Gap 4px statt 10px: Eingabefeld startet dann exakt auf der Linie von Titel & Beschreibung (265),
+     der Avatar bleibt am linken Rand auf der Checkbox-Ebene. */
+  .comment-input-row { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
   .comment-avatar {
     width: 30px; height: 30px; min-width: 30px; border-radius: 50%; background: var(--accent);
     color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
