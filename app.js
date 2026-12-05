@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.3";
+window.APP_VERSION = "v0.9.4";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 

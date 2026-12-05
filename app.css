@@ -10,6 +10,7 @@
     --warn: #f59e0b;
     --green: #10b981;
     --radius: 12px;
+    --radius-sm: 8px;
     --shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.05);
   }
   [data-theme="dark"] {
@@ -34,10 +35,10 @@
     display: flex; flex-direction: column; padding: 16px 10px; gap: 4px;
   }
   .logo { font-weight: 700; font-size: 18px; padding: 4px 12px 16px; display:flex; align-items:center; gap:8px; }
-  .logo span { background: var(--accent); color:#fff; width:28px; height:28px; border-radius:8px;
+  .logo span { background: var(--accent); color:#fff; width:28px; height:28px; border-radius: var(--radius-sm);
     display:inline-flex; align-items:center; justify-content:center; font-size:15px; }
   .nav-btn {
-    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px;
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: var(--radius-sm);
     border: none; background: none; color: var(--text); font-size: 14px; cursor: pointer;
     text-align: left; width: 100%;
   }
@@ -72,13 +73,13 @@
   /* Untertitel: feste Hoehe, damit der Header beim Filtern nicht hoeher/niedriger springt */
   header h1 small { display:block; height:15px; font-size: 12px; line-height:15px; color: var(--text-dim); font-weight: 400; }
   .search {
-    padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
     background: var(--bg); color: var(--text); font-size: 13px; width: 220px; outline: none;
   }
   .search:focus { border-color: var(--accent); }
   .icon-btn {
     border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
-    width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 15px;
+    width: 34px; height: 34px; border-radius: var(--radius-sm); cursor: pointer; font-size: 15px;
     display:inline-flex; align-items:center; justify-content:center;
   }
   .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
@@ -87,7 +88,7 @@
     display: flex; gap: 8px; padding: 12px 28px; align-items: center; font-size: 13px;
   }
   .chip {
-    padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border);
     background: var(--panel); color: var(--text-dim); cursor: pointer; font-size: 13px;
   }
   .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -139,7 +140,7 @@
   .task:hover .task-actions { opacity: 1; }
   .task-actions button {
     border: none; background: none; color: var(--text-dim); cursor: pointer;
-    font-size: 14px; padding: 4px 6px; border-radius: 6px;
+    font-size: 14px; padding: 4px 6px; border-radius: var(--radius-sm);
   }
   .task-actions button:hover { background: rgba(0,0,0,.06); color: var(--accent); }
   [data-theme="dark"] .task-actions button:hover { background: rgba(255,255,255,.08); }
@@ -153,7 +154,7 @@
   /* Quick-Add-Hinweise (erkannte Tokens) */
   .quick-hints { display: flex; gap: 6px; padding: 0 28px 8px; flex-wrap: wrap; }
   .qh {
-    font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: var(--radius-sm);
     border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
   }
   .qh.qh-date { background: #d97706; border-color: #d97706; color: #fff; }
@@ -166,7 +167,7 @@
   }
 
   /* ---------- Kalender ---------- */
-  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: var(--panel); }
   .seg button {
     border: none; background: var(--panel); color: var(--text-dim);
     padding: 7px 14px; font-size: 13px; cursor: pointer;
@@ -177,7 +178,7 @@
   .cal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
 
   /* "Ohne Datum"-Spalte: gleiche Optik & Verhalten wie die übrigen Spalten */
-  .dem-col.drag-over, .cal-col.drag-over { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 10px; }
+  .dem-col.drag-over, .cal-col.drag-over { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: var(--radius); }
   .nodate-col .hint { font-size: 12px; color: var(--text-dim); padding: 4px 2px; }
 
   /* Todoist-style: durchgängiges Raster statt Einzelkarten */
@@ -201,7 +202,7 @@
   .week-col.today .week-head .dnum { background: var(--accent); color: #fff; }
   .week-add {
     position: absolute; top: 6px; right: 6px; border: none; background: none; cursor: pointer;
-    color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; border-radius: 6px;
+    color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; border-radius: var(--radius-sm);
     opacity: 0; transition: opacity .1s; line-height: 1;
   }
   .week-col:hover .week-add { opacity: 1; }
@@ -212,7 +213,7 @@
   .cal-chip {
     display: flex; align-items: center; gap: 7px;
     background: var(--panel); border: 1px solid var(--border);
-    border-left-width: 3px; border-radius: 6px;
+    border-left-width: 3px; border-radius: var(--radius-sm);
     padding: 5px 8px; font-size: 12px; cursor: pointer;
   }
   .cal-chip.c-p0 { border-left-color: var(--border); }
@@ -256,7 +257,7 @@
   .mnum-row { display: flex; align-items: center; justify-content: space-between; }
   .month-add {
     border: none; background: none; color: var(--text-dim); cursor: pointer;
-    font-size: 14px; width: 18px; height: 18px; border-radius: 4px; opacity: 0; line-height: 1;
+    font-size: 14px; width: 18px; height: 18px; border-radius: var(--radius-sm); opacity: 0; line-height: 1;
   }
   .month-cell:hover .month-add { opacity: 1; }
   .month-add:hover { background: var(--accent-soft); color: var(--accent); }
@@ -267,7 +268,7 @@
   .mnum { font-size: 12px; font-weight: 600; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
   .month-cell.today .mnum { background: var(--accent); color: #fff; border-radius: 50%; }
   .mchip {
-    font-size: 11px; background: var(--bg); border-radius: 4px; padding: 2px 6px;
+    font-size: 11px; background: var(--bg); border-radius: var(--radius-sm); padding: 2px 6px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--border);
   }
   .mchip:hover { background: var(--accent-soft); }
@@ -279,11 +280,11 @@
   /* ---------- Agenda (Todoist: tageweise Liste) ---------- */
   .agenda { max-width: 760px; }
   .agenda-date { font-size: 13px; font-weight: 700; margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; }
-  .agenda-date .pill { font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--accent); color: #fff; }
+  .agenda-date .pill { font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: var(--radius-sm); background: var(--accent); color: #fff; }
   .agenda-date .pill.overdue { background: var(--danger); }
   .agenda-item {
     display: flex; align-items: center; gap: 9px; padding: 8px 12px; margin-bottom: 5px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
     font-size: 13px; cursor: pointer;
   }
   .agenda-item:hover { border-color: var(--accent); }
@@ -316,7 +317,7 @@
 
   /* ---------- Modal ---------- */
   dialog {
-    border: 1px solid var(--border); border-radius: 16px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel);
     color: var(--text); padding: 24px; width: min(440px, 92vw);
     box-shadow: 0 20px 60px rgba(0,0,0,.25);
     /* immer mittig im Bildschirm (Centering für :modal-Dialoge explizit) */
@@ -327,7 +328,7 @@
   dialog h2 { font-size: 17px; margin-bottom: 16px; }
   dialog label { display: block; font-size: 12px; color: var(--text-dim); margin: 12px 0 4px; font-weight: 600; }
   dialog input, dialog select, dialog textarea {
-    width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 8px;
+    width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius-sm);
     background-color: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
   }
   /* Datum-Feld: einheitliches App-Design (kein OS-Standard-Picker-Look) */
@@ -349,7 +350,7 @@
   .color-swatch.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel) inset; }
   .dialog-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
   .dialog-btns button {
-    padding: 8px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; border: 1px solid var(--border);
+    padding: 8px 18px; border-radius: var(--radius-sm); font-size: 14px; cursor: pointer; border: 1px solid var(--border);
     background: var(--panel); color: var(--text);
   }
   .dialog-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight:600; }
@@ -358,7 +359,7 @@
   /* Quick-Datum-Buttons im Bearbeiten-Dialog */
   .due-quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .due-quick button {
-    padding: 4px 11px; font-size: 12px; border-radius: 999px; cursor: pointer;
+    padding: 4px 11px; font-size: 12px; border-radius: var(--radius-sm); cursor: pointer;
     border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
   }
   .due-quick button:hover { border-color: var(--accent); color: var(--accent); }
@@ -378,11 +379,11 @@
     display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border);
   }
   .board-count { font-size: 11px; color: var(--text-dim); background: var(--panel);
-    padding: 1px 8px; border-radius: 999px; font-weight: 600; }
+    padding: 1px 8px; border-radius: var(--radius-sm); font-weight: 600; }
   .board-col-body { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
   .board-empty { text-align: center; color: var(--text-dim); padding: 20px; font-size: 13px; }
   .board-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
     padding: 8px 10px; cursor: grab; box-shadow: var(--shadow);
   }
   .board-card.dragging { opacity: .4; }
@@ -398,7 +399,7 @@
   /* Toast / Undo */
   #toast {
     position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-    background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 10px;
+    background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: var(--radius);
     font-size: 13px; display: flex; gap: 12px; align-items: center; z-index: 100;
     box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none;
     transition: opacity .2s;
@@ -428,14 +429,14 @@
   .subtask-add-row { display: flex; gap: 8px; margin-top: 4px; }
   .subtask-add-row input { flex: 1; }
   .subtask-add-row button {
-    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm);
     width: 34px; cursor: pointer; font-size: 15px;
   }
 
   /* Label-Chips im Task-Details-Dialog */
   .label-picker { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .label-chip {
-    border: 1px solid var(--border); border-radius: 999px; background: none;
+    border: 1px solid var(--border); border-radius: var(--radius-sm); background: none;
     padding: 3px 12px; font-size: 12px; cursor: pointer; font-family: inherit;
   }
   .label-picker .hint { font-size: 12px; color: var(--text-dim); }
@@ -451,7 +452,7 @@
   select {
     appearance: none; -webkit-appearance: none; -moz-appearance: none;
     padding: 5px 26px 5px 10px;
-    border: 1px solid var(--border); border-radius: 8px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
     background-color: var(--panel); color: var(--text);
     font-size: 13px; font-family: inherit; cursor: pointer; outline: none;
     background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23a1a1aa' stroke-width='1.6' stroke-linecap='round'/></svg>");
@@ -462,7 +463,7 @@
   select option { background: var(--panel); color: var(--text); }
 
   .mini-select {
-    padding: 5px 26px 5px 10px; border: 1px solid var(--border); border-radius: 8px;
+    padding: 5px 26px 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
     background-color: var(--panel); color: var(--text-dim); font-size: 12px; cursor: pointer;
     outline: none;
   }
@@ -486,18 +487,18 @@
   .td-proj:empty::before { content: ""; }
   .td-head-actions { margin-left: auto; display: flex; gap: 4px; }
   .td-head-actions button {
-    width: 30px; height: 30px; border: none; border-radius: 8px; background: none;
+    width: 30px; height: 30px; border: none; border-radius: var(--radius-sm); background: none;
     color: var(--text-dim); font-size: 15px; cursor: pointer; line-height: 1;
   }
   .td-head-actions button:hover { background: var(--accent-soft); color: var(--text); }
   .td-menu {
     position: absolute; right: 18px; top: 46px; z-index: 10;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     box-shadow: 0 8px 30px rgba(0,0,0,.2); padding: 6px; min-width: 160px;
   }
   .td-menu button {
     display: block; width: 100%; text-align: left; border: none; background: none;
-    padding: 8px 10px; font-size: 13px; color: var(--text); border-radius: 6px; cursor: pointer;
+    padding: 8px 10px; font-size: 13px; color: var(--text); border-radius: var(--radius-sm); cursor: pointer;
   }
   .td-menu button:hover { background: var(--accent-soft); }
   .td-menu button.danger { color: var(--danger); }
@@ -516,7 +517,7 @@
   }
   .td-title {
     flex: 1; border: none !important; background: none !important; box-shadow: none !important;
-    font-size: 22px !important; font-weight: 700; padding: 4px 2px !important; border-radius: 8px;
+    font-size: 22px !important; font-weight: 700; padding: 4px 2px !important; border-radius: var(--radius-sm);
   }
   .td-title:focus { background: var(--bg) !important; }
   .td-desc {
@@ -524,7 +525,7 @@
     font-size: 14px; font-family: inherit; resize: vertical; min-height: 54px;
     padding: 6px 2px; outline: none; line-height: 1.5;
   }
-  .td-desc:focus { background: var(--bg); border-radius: 8px; }
+  .td-desc:focus { background: var(--bg); border-radius: var(--radius-sm); }
   .td-addline {
     border: none; background: none; color: var(--text-dim); font-size: 14px;
     padding: 8px 2px; cursor: pointer; text-align: left;
@@ -547,7 +548,7 @@
     color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
   }
   .comment-input-row input {
-    flex: 1; border: 1px solid var(--border); border-radius: 18px; background: var(--bg);
+    flex: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
     color: var(--text); padding: 8px 14px; font-size: 13px; font-family: inherit; outline: none;
   }
   .comment-input-row input:focus { border-color: var(--accent); }
@@ -560,13 +561,13 @@
   .td-meta-label { display: block; font-size: 11px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; }
   .td-select { width: 100%; }
   .td-meta-row input[type="date"] {
-    width: 100%; padding: 7px 32px 7px 10px; border: 1px solid var(--border); border-radius: 8px;
+    width: 100%; padding: 7px 32px 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
     background-color: var(--bg); color: var(--text); font-size: 13px; font-family: inherit; outline: none;
   }
   .td-meta-row input[type="date"]:focus { border-color: var(--accent); }
   .td-meta .due-quick button {
     border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
-    border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer;
+    border-radius: var(--radius-sm); padding: 3px 8px; font-size: 11px; cursor: pointer;
   }
   .td-meta .due-quick button:hover { border-color: var(--accent); color: var(--text); }
   @media (max-width: 760px) {
@@ -585,7 +586,7 @@
   .dem-count { font-size: 12px; color: var(--text-dim); font-weight: 600; }
   .dem-body { display: flex; flex-direction: column; gap: 8px; }
   .dem-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
     padding: 12px 14px; box-shadow: var(--shadow); cursor: pointer;
     transition: box-shadow .1s;
   }
@@ -611,7 +612,7 @@
   .dem-meta-item.overdue { color: var(--danger); font-weight: 600; }
   .dem-add {
     border: none; background: none; color: var(--text-dim); font-size: 13px;
-    text-align: left; padding: 6px 8px; cursor: pointer; border-radius: 8px;
+    text-align: left; padding: 6px 8px; cursor: pointer; border-radius: var(--radius-sm);
   }
   .dem-add:hover { color: var(--accent); background: var(--accent-soft); }
 
