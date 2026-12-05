@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.8.5";
+window.APP_VERSION = "v0.8.6";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -81,7 +81,7 @@ function isInView(task, listId) {
   if (state.view === "all") return true;
   if (state.view === "inbox") return !task.listId;
   if (state.view === "today") return task.due === todayStr();
-  if (state.view === "upcoming") return !!task.due;
+  if (state.view === "upcoming") return true; // Geplant: alles, inkl. Aufgaben ohne Datum
   if (state.view === "overdue") return task.due && task.due < todayStr();
   return task.listId === listId; // eigenes Projekt
 }
@@ -229,7 +229,7 @@ function renderSidebar() {
 
   // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
   if (state.mode === "list") {
-    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig", inbox: "Inbox", upcoming: "Demnächst" };
+    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig", inbox: "Inbox", upcoming: "Geplant" };
     const p = state.lists.find(l => l.id === state.view);
     $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
@@ -377,15 +377,14 @@ function renderListBody() {
     const sorted = keys.filter(k => k < today);
     const rest = keys.filter(k => k >= today);
     wrap.innerHTML = ""; // ggf. Empty-Meldung zurücksetzen
-    // "Ohne Datum"-Spalte: gleiche Optik & Verhalten, wenn per Kalender-Toolbar aktiviert
-    if (state.noDateOpen) {
-      const undated = state.tasks.filter(t => !t.done && !t.due);
-      const nodateCol = buildNoDateColumn(undated);
-      nodateCol.classList.replace("cal-col", "dem-col");
-      wrap.appendChild(nodateCol); // rechts, direkt neben dem letzten Tag
-    }
     sorted.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], true)));
     rest.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], false)));
+    // "Ohne Datum" gehört in Geplant dazu: immer ganz rechts zeigen, auch wenn leer
+    if (state.noDateOpen) {
+      const nodateCol = buildNoDateColumn(tasks.filter(t => !t.due));
+      nodateCol.classList.replace("cal-col", "dem-col");
+      wrap.appendChild(nodateCol);
+    }
     if (!wrap.children.length) {
       wrap.innerHTML = `<div class="empty">${emptyMessages.upcoming}</div>`;
     }

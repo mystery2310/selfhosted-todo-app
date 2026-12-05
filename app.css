@@ -425,7 +425,6 @@
     flex: 1 1 0; min-width: 0;
     display: flex; flex-direction: column; gap: 8px;
   }
-  .dem-col.nodate-col { flex: 0 0 240px; }
   .dem-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; }
   .dem-head-label { font-size: 14px; font-weight: 700; }
   .overdue-col .dem-head-label { color: var(--text-dim); }
@@ -471,5 +470,4 @@
     flex: 1 1 0; min-width: 0;
     display: flex; flex-direction: column; gap: 8px;
   }
-  .cal-col.nodate-col { flex: 0 0 240px; }
   .cal-col.today-col .dem-head-label { color: var(--accent); }
