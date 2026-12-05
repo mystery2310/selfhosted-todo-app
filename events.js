@@ -658,21 +658,182 @@ $("#labelFilter")?.addEventListener("change", e => { state.labelFilter = e.targe
 $("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value; save(); render(); });
 
 // ---------- Labels verwalten ----------
+let newLabelColor = "#2563eb"; // Blau vorbelegt wie bei Projekten
+const labelSwatches = () => document.querySelectorAll("#newLabelColors .color-swatch");
+function selectLabelColor(color) {
+  newLabelColor = color;
+  labelSwatches().forEach(s => {
+    const on = s.dataset.color === color;
+    s.classList.toggle("selected", on);
+    s.title = s.dataset.color === color ? s.title.replace(" ✓", "") + " ✓" : s.title.replace(" ✓", "");
+  });
+}
+$("#newLabelColors").addEventListener("click", e => {
+  const s = e.target.closest(".color-swatch");
+  if (s) selectLabelColor(s.dataset.color);
+});
+
+function renderLabelList() {
+  const wrap = $("#labelListWrap");
+  wrap.innerHTML = "";
+  if (!state.labels.length) {
+    const empty = document.createElement("div");
+    empty.className = "label-empty";
+    empty.textContent = "Noch keine Labels – unten neues Label anlegen.";
+    wrap.appendChild(empty);
+    return;
+  }
+  state.labels.forEach(lb => {
+    const row = document.createElement("div");
+    row.className = "label-row";
+    const dot = document.createElement("span");
+    dot.className = "label-dot"; dot.style.background = lb.color;
+    const name = document.createElement("button");
+    name.type = "button"; name.className = "label-name";
+    name.textContent = lb.name; name.title = "Klicken zum Umbenennen";
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "label-del"; del.textContent = "✕"; del.title = "Label löschen";
+    name.onclick = () => startRename(lb, name, row);
+    del.onclick = async () => {
+      const used = state.tasks.filter(t => (t.labels || []).includes(lb.id)).length;
+      const txt = used
+        ? `„${lb.name}" wird von ${used} Aufgabe(n) entfernt.`
+        : `„${lb.name}" wird gelöscht.`;
+      if (!await askConfirm("Label löschen?", txt)) return;
+      state.labels = state.labels.filter(x => x.id !== lb.id);
+      state.tasks.forEach(t => { if (t.labels) t.labels = t.labels.filter(id => id !== lb.id); });
+      if (state.labelFilter === lb.id) state.labelFilter = "all";
+      save(); render(); renderLabelList();
+    };
+    row.append(dot, name, del);
+    wrap.appendChild(row);
+  });
+}
+
+function startRename(lb, nameBtn, row) {
+  const input = document.createElement("input");
+  input.type = "text"; input.className = "label-rename";
+  input.value = lb.name; input.maxLength = 40;
+  nameBtn.replaceWith(input);
+  input.focus(); input.select();
+  let done = false;
+  const finish = saveIt => {
+    if (done) return; done = true;
+    const val = input.value.trim();
+    const clash = saveIt && val && state.labels.some(x => x.id !== lb.id && x.name.toLowerCase() === val.toLowerCase());
+    if (saveIt && !clash && val) {
+      lb.name = val;
+      save(); render();
+    }
+    renderLabelList();
+    if (saveIt && !clash) $("#newLabelInput").focus();
+  };
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    if (e.key === "Escape") { e.preventDefault(); done = true; renderLabelList(); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+// ---------- Spaltenbreiten per Drag anpassen (Kopfzeilen-Griff) ----------
+// Der Griff sitzt an der LINKEN Kante der Spalte, die Spalten sind rechts verankert
+// (rechte Kante bleibt fix, die linke wandert). Deshalb gilt:
+//   Maus nach links  => Spalte breiter, Maus nach rechts => Spalte schmaeler
+//   neue Breite = Startbreite + (Start-X - aktuelles X)
+// Der Trennstrich bleibt dadurch genau unter dem Mauszeiger.
+const COL_SLOT_CLASS = { desc: "tslot-desc", prio: "tslot-prio", due: "tslot-due", proj: "tslot-proj", labels: "tslot-labels" };
+
+// ---------- Device-Pixel-Raster fuer scharfe Trennstriche ----------
+// Das "2px flackert zu 3px"-Problem kommt vom Browser-Zoom/Skalierung:
+// Bei dpr 1.25 (z.B. 125% Zoom) sind 2 CSS-Pixel = 2.5 Geraete-Pixel.
+// Der Browser zeigt dann mal 2, mal 3 sichtbare Pixel - je nachdem, wo die
+// Linie gerade liegt. Der Bruchteil aendert sich beim Ziehen mit jeder
+// Spaltenposition => Flackern. Zwei Fixes:
+// Fix 1 (hier + CSS var): Strichbreite so waehlen, dass sie bei aktuellem
+//   dpr exakt ganze Geraete-Pixel ergibt (bei 1.25: 2.4 CSS-Pixel = 3).
+// Fix 2 (startColResize): Breite nur in 1/dpr-Schritten aendern, damit alle
+//   Linien beim Ziehen auf dem Geraete-Pixel-Raster bleiben.
+function applyGripPixelGrid() {
+  const dpr = window.devicePixelRatio || 1;
+  document.documentElement.style.setProperty("--grip-line-w", (Math.ceil(2 * dpr) / dpr) + "px");
+}
+applyGripPixelGrid();
+window.addEventListener("resize", applyGripPixelGrid); // z.B. bei Zoom-Aenderung
+
+function startColResize(e, key, slot, grip) {
+  e.preventDefault();
+  e.stopPropagation();
+  const startX = e.clientX;
+  const startW = slot.getBoundingClientRect().width;
+  // Breiten-Quantisierung aufs Geraete-Pixel-Raster (100% Zoom: 1px-Schritte,
+  // 125%: 0.8px-Schritte) - Linien bleiben waehrend des Ziehens ganzzahlig.
+  const dpr = window.devicePixelRatio || 1;
+  const step = 1 / dpr;
+  const quant = w => Math.round(w / step) * step;
+  const min = key === "prio" ? 28 : 60;
+  const max = key === "prio" ? 120 : 480;
+  const sel = "." + COL_SLOT_CLASS[key];
+  let moved = false;
+
+  grip.classList.add("resizing");
+  document.body.style.cursor = "col-resize";
+  document.body.style.userSelect = "none";
+
+  const move = ev => {
+    const w = Math.max(min, Math.min(max, quant(startW + (startX - ev.clientX))));
+    if (w !== Math.round(startW)) moved = true;
+    state.colWidths[key] = w;
+    // Kopf + alle Zeilen dieser Spalte live nachziehen
+    document.querySelectorAll(sel).forEach(el => { el.style.width = Math.round(w * 100) / 100 + "px"; });
+  };
+
+  // Der click-Event kommt NACH pointerup. Wurde gezogen, wird er abgefangen, damit
+  // die Spalte nicht versehentlich sortiert wird.
+  const blockClick = ev => {
+    if (moved) { ev.stopImmediatePropagation(); ev.preventDefault(); }
+  };
+  document.addEventListener("click", blockClick, true);
+
+  let ended = false;
+  const end = () => {
+    if (ended) return; ended = true;
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    window.removeEventListener("blur", end);
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    grip.classList.remove("resizing");
+    if (moved) save();
+    setTimeout(() => document.removeEventListener("click", blockClick, true), 0);
+  };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  window.addEventListener("blur", end); // Tab-Wechsel waehrend des Drags
+}
+
 function openLabelDialog() {
   $("#newLabelInput").value = "";
-  $("#labelAddBtn").textContent = "Hinzufügen";
+  selectLabelColor("#2563eb");
+  renderLabelList();
   $("#labelDialog").showModal();
   $("#newLabelInput").focus();
 }
 $("#labelAddBtn").addEventListener("click", () => {
-  const name = $("#newLabelInput").value.trim();
-  if (!name) return;
-  const colors = ["#dc2626", "#d97706", "#16a34a", "#2563eb", "#7c3aed", "#db2777"];
-  const color = colors[state.labels.length % colors.length];
-  state.labels.push({ id: uid(), name, color });
-  save(); render();
-  $("#newLabelInput").value = "";
-  $("#newLabelInput").focus();
+  const input = $("#newLabelInput");
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  if (state.labels.some(l => l.name.toLowerCase() === name.toLowerCase())) {
+    input.classList.add("invalid");
+    setTimeout(() => input.classList.remove("invalid"), 500);
+    input.focus();
+    return;
+  }
+  state.labels.push({ id: uid(), name, color: newLabelColor });
+  save(); render(); renderLabelList();
+  input.value = "";
+  input.focus();
 });
 $("#newLabelInput").addEventListener("keydown", e => {
   if (e.key === "Enter") { e.preventDefault(); $("#labelAddBtn").click(); }

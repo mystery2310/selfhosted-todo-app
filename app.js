@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.5";
+window.APP_VERSION = "v0.9.6";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -70,7 +70,10 @@ state.noDateOpen = !!state.noDateOpen;
 state.labels = state.labels || [];
 state.sort = state.sort || "manual";
 state.prioFilter = state.prioFilter || "all";
-state.doneOpen = !!state.doneOpen;
+state.doneOpen = true; // "Erledigt"-Sektion: beim Laden immer ausgeklappt (wie angefragt)
+state.sortCol = state.sortCol || null; // Kopfzeilen-Sortierung (prio/due/proj/labels/created)
+state.sortDir = state.sortDir || 1; // 1 = aufsteigend, -1 = absteigend
+state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
 state.doneCols = state.doneCols || {};
 state.labelFilter = state.labelFilter || "all";
 
@@ -189,8 +192,27 @@ function visibleTasks() {
   // Prioritäts- & Label-Filter
   if (state.prioFilter !== "all") list = list.filter(t => t.priority === parseInt(state.prioFilter, 10));
   if (state.labelFilter !== "all") list = list.filter(t => (t.labels || []).includes(state.labelFilter));
-  // Sortierung
-  if (state.sort === "due") list.sort((a, b) => (a.due || "9999") < (b.due || "9999") ? -1 : (a.due || "9999") > (b.due || "9999") ? 1 : (a.order ?? 0) - (b.order ?? 0));
+  // Sortierung (Kopfzeilen-Klick überschreibt das Toolbar-Dropdown)
+  if (state.sortCol) {
+    const dir = state.sortDir;
+    const val = t => {
+      switch (state.sortCol) {
+        case "prio": return -t.priority;
+        case "due": return t.due || "9999-99";
+        case "created": return t.created || 0;
+        case "proj": return (state.lists.find(l => l.id === t.listId) || {}).name || "zzz";
+        case "title": return t.title.toLowerCase();
+        default: return null;
+      }
+    };
+    list.sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va === vb) return (a.order ?? 0) - (b.order ?? 0);
+      if (va === null || vb === null) return 0;
+      const cmp = (typeof va === "string") ? va.localeCompare(vb) : va - vb;
+      return dir * cmp;
+    });
+  } else if (state.sort === "due") list.sort((a, b) => (a.due || "9999") < (b.due || "9999") ? -1 : (a.due || "9999") > (b.due || "9999") ? 1 : (a.order ?? 0) - (b.order ?? 0));
   else if (state.sort === "priority") list.sort((a, b) => b.priority - a.priority || (a.order ?? 0) - (b.order ?? 0));
   else if (state.sort === "created") list.sort((a, b) => (b.created || 0) - (a.created || 0));
   else list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -418,6 +440,57 @@ function renderListBody() {
   // Todoist-Verhalten: offene Aufgaben oben, erledigte in einklappbarem Bereich unten
   const openT = tasks.filter(t => !t.done);
   const doneT = tasks.filter(t => t.done);
+  // Überschriften-Zeile über der Liste (sortierbar + resizebare Spalten)
+  if (tasks.length) {
+    const head = document.createElement("div");
+    head.className = "list-head";
+    const lhTitle = document.createElement("span");
+    lhTitle.className = "lh-title";
+    lhTitle.textContent = "Aufgabe";
+    const meta = document.createElement("div");
+    meta.className = "task-meta";
+    const cols = [
+      { key: "desc", cls: "tslot-desc", label: "Beschreibung", sortable: false },
+      { key: "prio", cls: "tslot-prio", label: "Prio" },
+      { key: "due", cls: "tslot-due", label: "Fällig" },
+      { key: "proj", cls: "tslot-proj", label: "Projekt" },
+      { key: "labels", cls: "tslot-labels", label: "Labels" }
+    ];
+    cols.forEach(c => {
+      const slot = document.createElement("span");
+      slot.className = "tslot " + c.cls + (c.sortable === false ? "" : " lh-sort");
+      slot.dataset.col = c.key;
+      slot.title = c.sortable === false ? "Rand ziehen zum Breiten anpassen" : "Klicken zum Sortieren · Rand ziehen zum Breiten anpassen";
+      if (state.colWidths[c.key]) slot.style.width = state.colWidths[c.key] + "px";
+      const txt = document.createElement("span");
+      txt.className = "lh-txt";
+      txt.textContent = c.label;
+      slot.appendChild(txt);
+      if (c.sortable !== false) {
+        const ind = document.createElement("span");
+        ind.className = "lh-ind";
+        if (state.sortCol === c.key) {
+          ind.textContent = state.sortDir === 1 ? "↑" : "↓";
+          ind.classList.add("on");
+          slot.classList.add("sorted");
+        }
+        slot.appendChild(ind);
+        slot.addEventListener("click", e => {
+          e.stopPropagation();
+          if (state.sortCol === c.key) {
+            if (state.sortDir === 1) state.sortDir = -1;
+            else { state.sortCol = null; state.sortDir = 1; } // 2. Klick: Sortierung aus
+          } else { state.sortCol = c.key; state.sortDir = 1; }
+          save(); render();
+        });
+      }
+      // Resize-Griff an der LINKEN Kante jeder Spalte (siehe addSlotGrip)
+      addSlotGrip(slot, c.key);
+      meta.appendChild(slot);
+    });
+    head.append(lhTitle, meta);
+    wrap.appendChild(head);
+  }
   openT.forEach(task => wrap.appendChild(taskEl(task)));
   if (doneT.length && state.filter !== "open") {
     const sep = document.createElement("div");
@@ -425,7 +498,8 @@ function renderListBody() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "done-toggle";
-    btn.textContent = "✓ Erledigt (" + doneT.length + ") " + (state.doneOpen ? "▾" : "▸");
+    btn.innerHTML = "<span>✓ Erledigt (" + doneT.length + ")</span>" +
+      '<span class="dt-chev' + (state.doneOpen ? " open" : "") + '">▾</span>';
     btn.onclick = () => { state.doneOpen = !state.doneOpen; save(); render(); };
     sep.appendChild(btn);
     wrap.appendChild(sep);
@@ -751,8 +825,9 @@ function calColumn(label, tasks, isOverdue, isToday, iso) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "done-toggle";
-    const open = state.doneCols && state.doneCols[iso];
-    btn.textContent = "✓ Erledigt (" + doneT.length + ") " + (open ? "▾" : "▸");
+    const open = !state.doneCols || state.doneCols[iso] !== false; // Kalender-Spalten: standard ausgeklappt
+    btn.innerHTML = "<span>✓ Erledigt (" + doneT.length + ")</span>" +
+      '<span class="dt-chev' + (open ? " open" : "") + '">▾</span>';
     btn.onclick = () => {
       state.doneCols = state.doneCols || {};
       state.doneCols[iso] = !state.doneCols[iso];
@@ -897,6 +972,24 @@ function buildAgendaView() {
   return wrap;
 }
 
+// ===== Resize-Griffe (nur Kopfzeile) =====
+// Die Meta-Spalten sind RECHTS verankert (.task-meta sitzt rechts neben dem flexiblen
+// Titel). Wird eine Spalte breiter, bleibt deren rechte Kante stehen und die linke wandert
+// nach links. Damit der Trennstrich der Maus folgt, sitzt der Griff deshalb an der LINKEN
+// Kante der Spalte: nach links ziehen = breiter, nach rechts ziehen = schmaeler.
+function addSlotGrip(slot, key) {
+  const grip = document.createElement("span");
+  grip.className = "col-resize";
+  grip.title = "Kante ziehen: Spaltenbreite anpassen";
+  grip.addEventListener("pointerdown", e => {
+    if (e.button !== undefined && e.button !== 0) return;
+    startColResize(e, key, slot, grip);
+  });
+  // Klick auf den Griff darf nie die Sortierung der Spalte ausloesen
+  grip.addEventListener("click", e => e.stopPropagation());
+  slot.appendChild(grip);
+}
+
 function taskEl(task) {
   const el = document.createElement("div");
   el.className = "task" + (task.done ? " done" : "") +
@@ -906,51 +999,15 @@ function taskEl(task) {
 
   const check = document.createElement("button");
   check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
-  check.onclick = () => { task.done = !task.done; save(); render(); };
+  check.onclick = e => { e.stopPropagation(); task.done = !task.done; save(); render(); };
 
+  // Body: Titel + Beschreibung (je eine Zeile, mit Ellipsis abgeschnitten)
   const body = document.createElement("div");
   body.className = "task-body";
   const title = document.createElement("div");
-  title.className = "task-title"; title.textContent = task.title;
+  title.className = "task-title"; title.textContent = task.title; title.title = task.title;
   body.appendChild(title);
-  if (task.desc) {
-    const d = document.createElement("div");
-    d.className = "task-desc"; d.textContent = task.desc;
-    body.appendChild(d);
-  }
-  const meta = document.createElement("div");
-  meta.className = "meta";
-  if (task.priority > 0) {
-    const p = document.createElement("span");
-    p.className = "tag prio-" + task.priority;
-    p.title = "Priorität " + (task.priority === 2 ? "4 (rot, dringend)" : "3 (orange, wichtig)");
-    p.textContent = task.priority === 2 ? "⚑" : "⚑"; // Todoist: Fahnen-Icon, Farbe über CSS
-    meta.appendChild(p);
-  }
-  if (task.due) {
-    const d = document.createElement("span");
-    const overdue = !task.done && task.due < todayStr();
-    const isToday = task.due === todayStr();
-    d.className = "tag due" + (overdue ? " overdue" : "") + (!task.done && isToday ? " today" : "");
-    d.textContent = humanDue(task.due, task);
-    d.title = task.due; // volles Datum als Tooltip
-    if (overdue && !task.done) {
-      d.title = task.due + " – Klick: auf heute verschieben";
-      d.style.cursor = "pointer";
-      d.onclick = e => { e.stopPropagation(); task.due = todayStr(); save(); render(); };
-    }
-    meta.appendChild(d);
-  }
-  const listName = state.lists.find(l => l.id === task.listId);
-  if (listName) {
-    const l = document.createElement("span");
-    l.className = "tag proj-tag";
-    const dot = document.createElement("span");
-    dot.className = "pdot"; dot.style.background = listName.color || "#64748b";
-    l.append(dot, listName.name);
-    meta.appendChild(l);
-  }
-  // Unteraufgaben-Zähler (als Untertitel-Zeile unter dem Titel, wie Todoist)
+  // Unteraufgaben-Zähler (kleine Zeile unter dem Titel, wie Todoist)
   const subs = task.subtasks || [];
   if (subs.length) {
     const doneSubs = subs.filter(s => s.done).length;
@@ -960,17 +1017,88 @@ function taskEl(task) {
     if (doneSubs === subs.length) st.classList.add("all-done");
     body.appendChild(st);
   }
-  // Labels als Chips
+
+  // Meta-Spalten: feste Positionen (Prio | Datum | Projekt | Labels),
+  // leere Slots bleiben stehen => Spalten über alle Zeilen hinweg ausgerichtet
+  const meta = document.createElement("div");
+  meta.className = "task-meta";
+
+  const colW = state.colWidths || {};
+
+  // Beschreibungs-Spalte (eigene Spalte statt Zeile unter dem Titel)
+  const descSlot = document.createElement("span");
+  descSlot.className = "tslot tslot-desc";
+  if (colW.desc) descSlot.style.width = colW.desc + "px";
+  if (task.desc) {
+    const d = document.createElement("span");
+    d.className = "task-desc"; d.textContent = task.desc; d.title = task.desc;
+    descSlot.appendChild(d);
+  }
+
+  const prioSlot = document.createElement("span");
+  prioSlot.className = "tslot tslot-prio";
+  if (colW.prio) prioSlot.style.width = colW.prio + "px";
+  if (task.priority > 0) {
+    const p = document.createElement("span");
+    p.className = "tag prio-" + task.priority;
+    p.title = "Priorität " + (task.priority === 2 ? "4 (rot, dringend)" : "3 (orange, wichtig)");
+    p.textContent = "⚑";
+    prioSlot.appendChild(p);
+  }
+
+  const dueSlot = document.createElement("span");
+  dueSlot.className = "tslot tslot-due";
+  if (colW.due) dueSlot.style.width = colW.due + "px";
+  if (task.due) {
+    const d = document.createElement("span");
+    const overdue = !task.done && task.due < todayStr();
+    const isToday = task.due === todayStr();
+    d.className = "tag due" + (overdue ? " overdue" : "") + (!task.done && isToday ? " today" : "");
+    d.textContent = humanDue(task.due, task);
+    d.title = task.due;
+    if (overdue && !task.done) {
+      d.title = task.due + " – Klick: auf heute verschieben";
+      d.style.cursor = "pointer";
+      d.onclick = e => { e.stopPropagation(); task.due = todayStr(); save(); render(); };
+    }
+    dueSlot.appendChild(d);
+  }
+
+  const projSlot = document.createElement("span");
+  projSlot.className = "tslot tslot-proj";
+  if (colW.proj) projSlot.style.width = colW.proj + "px";
+  const listName = state.lists.find(l => l.id === task.listId);
+  if (listName) {
+    const l = document.createElement("span");
+    l.className = "tag proj-tag";
+    const dot = document.createElement("span");
+    dot.className = "pdot"; dot.style.background = listName.color || "#64748b";
+    const nm = document.createElement("span");
+    nm.className = "proj-name"; nm.textContent = listName.name; nm.title = listName.name;
+    l.append(dot, nm);
+    projSlot.appendChild(l);
+  }
+
+  const labelSlot = document.createElement("span");
+  labelSlot.className = "tslot tslot-labels";
+  if (colW.labels) labelSlot.style.width = colW.labels + "px";
+  const labelNames = [];
   (task.labels || []).forEach(lid => {
     const lb = state.labels.find(x => x.id === lid);
-    if (!lb) return;
-    const l = document.createElement("span");
-    l.className = "tag label-tag";
-    l.style.color = lb.color;
-    l.textContent = lb.name;
-    meta.appendChild(l);
+    if (lb) labelNames.push(lb);
   });
-  if (meta.children.length) body.appendChild(meta);
+  if (labelNames.length) {
+    labelNames.forEach(lb => {
+      const l = document.createElement("span");
+      l.className = "tag label-tag";
+      l.style.color = lb.color;
+      l.textContent = lb.name;
+      l.title = lb.name;
+      labelSlot.appendChild(l);
+    });
+  }
+
+  meta.append(descSlot, prioSlot, dueSlot, projSlot, labelSlot);
 
   const actions = document.createElement("div");
   actions.className = "task-actions";
@@ -980,7 +1108,7 @@ function taskEl(task) {
   menuBtn.onclick = e => { e.stopPropagation(); openProjMenu(menuBtn, task.id, "task"); };
   actions.append(menuBtn);
 
-  el.append(check, body, actions);
+  el.append(check, body, meta, actions);
 
   // Rechtsklick auf die Task-Zeile => gleiches ⋯-Menü
   el.addEventListener("contextmenu", e => { e.preventDefault(); openProjMenu(el, task.id, "task"); });

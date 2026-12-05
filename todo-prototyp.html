@@ -176,13 +176,24 @@
 </dialog>
 
 <!-- Labels Dialog -->
-<dialog id="labelDialog">
-  <h2>Labels verwalten</h2>
+<dialog id="labelDialog" class="label-dialog">
+  <h2>🏷️ Labels verwalten</h2>
+  <p class="label-dialog-hint">Labels zum Kategorisieren – Namen anklicken zum Umbenennen.</p>
   <div id="labelListWrap" class="label-list-wrap"></div>
-  <div class="label-add-row">
-    <input id="newLabelInput" type="text" placeholder="Neues Label…">
-    <div id="newLabelColors" class="color-picker small"></div>
-    <button type="button" id="labelAddBtn" class="primary">Hinzufügen</button>
+  <div class="label-add-box">
+    <div class="label-add-row">
+      <input id="newLabelInput" type="text" placeholder="Neues Label…" maxlength="40">
+      <button type="button" id="labelAddBtn" class="label-add-btn" title="Label hinzufügen">＋</button>
+    </div>
+    <div id="newLabelColors" class="color-picker small">
+      <button type="button" class="color-swatch" data-color="#64748b" style="background:#64748b" title="Grau"></button>
+      <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626" title="Rot"></button>
+      <button type="button" class="color-swatch" data-color="#d97706" style="background:#d97706" title="Orange"></button>
+      <button type="button" class="color-swatch" data-color="#16a34a" style="background:#16a34a" title="Grün"></button>
+      <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb" title="Blau"></button>
+      <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" title="Violett"></button>
+      <button type="button" class="color-swatch" data-color="#db2777" style="background:#db2777" title="Pink"></button>
+    </div>
   </div>
   <div class="dialog-btns">
     <button type="button" id="labelClose">Schließen</button>
