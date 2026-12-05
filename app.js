@@ -1,6 +1,8 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
+window.APP_VERSION = "v0.8.3";
+
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 // ---------- Datum-Helper (lokal, kein UTC-Versatz) ----------
@@ -182,9 +184,15 @@ function render() {
   $("#modeBoardBtn").classList.toggle("active", boardMode);
   $("#modeCalBtn").classList.toggle("active", state.mode === "calendar");
   renderSidebar();
+  setVersion();
   if (listMode) renderListBody();
   else if (boardMode) renderBoard();
   else renderCalendar();
+}
+
+function setVersion() {
+  const f = document.querySelector("aside footer");
+  if (f) f.innerHTML = "Prototyp " + (window.APP_VERSION || "v0.8.2") + "<br>Daten: localStorage";
 }
 
 function renderSidebar() {
@@ -603,54 +611,73 @@ function calChip(task) {
 }
 
 function buildWeekView() {
-  const frag = document.createElement("div");
+  // Spalten-Layout wie Demnächst-Ansicht: pro Tag eine Spalte
+  const wrap = document.createElement("div");
+  wrap.className = "cal-cols";
   const anchor = parseISO(state.calAnchor);
   const start = startOfWeek(anchor);
-  const today = todayStr();
   const tasks = calTasks();
+  const today = todayStr();
 
-  // Wochengrid: 7 durchgängige Tagesspalten
-  const grid = document.createElement("div");
-  grid.className = "week-grid";
+  // Gruppen bilden
+  const groups = {};
+  tasks.forEach(t => {
+    if (t.due) {
+      const iso = t.due;
+      const day = parseISO(iso);
+      if (day >= start && day <= addDays(start, 6)) {
+        (groups[iso] = groups[iso] || []).push(t);
+      }
+    }
+  });
+
+  // Überfällig-Spalte zuerst (falls vorhanden)
+  const overdue = tasks.filter(t => !t.done && t.due && t.due < today);
+  if (overdue.length) {
+    wrap.appendChild(calColumn("Überfällig", overdue, true, false, todayStr()));
+  }
+
+  // Danach Wochentage
   for (let i = 0; i < 7; i++) {
     const day = addDays(start, i);
     const iso = fmtLocal(day);
-    const col = document.createElement("div");
-    col.className = "week-col" + (iso === today ? " today" : "");
-
-    const head = document.createElement("div");
-    head.className = "week-head";
-    const add = document.createElement("button");
-    add.className = "week-add"; add.textContent = "+";
-    add.title = "Aufgabe an diesem Tag anlegen";
-    add.addEventListener("click", () => quickAdd(iso));
-    const dn = document.createElement("span");
-    dn.className = "dname";
-    dn.textContent = DAY_NAMES[i];
-    const dnum = document.createElement("span");
-    dnum.className = "dnum";
-    dnum.textContent = day.getDate();
-    head.append(add, dn, dnum);
-
-    const body = document.createElement("div");
-    body.className = "week-body";
-    tasks.filter(t => t.due === iso).forEach(t => body.appendChild(calChip(t)));
-
-    col.append(head, body);
-
-    // Drop auf Tag → Fälligkeit verschieben
-    col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
-    col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
-    col.addEventListener("drop", e => {
-      e.preventDefault(); col.classList.remove("drag-over");
-      const t = state.tasks.find(x => x.id === dragId);
-      if (t && dragId) { t.due = iso; save(); render(); }
-    });
-
-    grid.appendChild(col);
+    const items = groups[iso] || [];
+    const label = day.getDate() + ". " + MONTH_SHORT[day.getMonth()];
+    wrap.appendChild(calColumn(label, items, false, iso === today, iso));
   }
-  frag.appendChild(grid);
-  return frag;
+
+  return wrap;
+}
+
+function calColumn(label, tasks, isOverdue, isToday, iso) {
+  const col = document.createElement("div");
+  col.className = "cal-col" + (isOverdue ? " overdue-col" : "") + (isToday ? " today-col" : "");
+
+  const head = document.createElement("div");
+  head.className = "dem-head";
+  const labelEl = document.createElement("span");
+  labelEl.className = "dem-head-label";
+  labelEl.textContent = label;
+  const count = document.createElement("span");
+  count.className = "dem-count";
+  count.textContent = tasks.length;
+  head.append(labelEl, count);
+  col.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "dem-body";
+  tasks.forEach(t => body.appendChild(demCard(t)));
+  col.appendChild(body);
+
+  // ＋ Aufgabe hinzufügen
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dem-add";
+  add.textContent = "＋ Aufgabe hinzufügen";
+  add.onclick = () => { $("#newDue").value = iso || (isToday ? todayStr() : ""); $("#newTitle").focus(); };
+  col.appendChild(add);
+
+  return col;
 }
 
 function buildMonthView() {
@@ -749,8 +776,9 @@ function shiftCal(dir) {
 
 // ---------- Agenda (Todoist-artig: alles Tageweise aufgelistet) ----------
 function buildAgendaView() {
+  // Spalten-Layout wie Demnächst-Ansicht
   const wrap = document.createElement("div");
-  wrap.className = "agenda";
+  wrap.className = "cal-cols";
   const t = todayStr();
 
   const groups = {};
@@ -761,43 +789,11 @@ function buildAgendaView() {
 
   keys.forEach(iso => {
     const d = parseISO(iso);
-    const dayDiv = document.createElement("div");
-    const head = document.createElement("div");
-    head.className = "agenda-date";
-    head.textContent = DAY_NAMES[(d.getDay() + 6) % 7] + ", " +
-      d.getDate() + ". " + MONTH_NAMES[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? " " + d.getFullYear() : "");
-    if (iso === t || iso < t) {
-      const pill = document.createElement("span");
-      pill.className = "pill" + (iso < t ? " overdue" : "");
-      pill.textContent = iso === t ? "Heute" : "Überfällig";
-      head.appendChild(pill);
-    }
-    dayDiv.appendChild(head);
-
-    groups[iso].forEach(x => {
-      const row = document.createElement("div");
-      row.className = "agenda-item" + (x.done ? " done" : "");
-      row.title = "Klick: erledigen · Doppelklick: bearbeiten";
-      const dot = document.createElement("span");
-      dot.className = "dot" + (x.priority === 2 ? " p2" : x.priority === 1 ? " p1" : "");
-      const span = document.createElement("span");
-      span.className = "atitle"; span.textContent = x.title;
-      row.append(dot, span);
-      const ln = state.lists.find(l => l.id === x.listId);
-      if (ln) {
-        const tag = document.createElement("span");
-        tag.className = "alist"; tag.textContent = ln.name;
-        row.appendChild(tag);
-      }
-      let aTimer = null;
-      row.addEventListener("click", () => {
-        clearTimeout(aTimer);
-        aTimer = setTimeout(() => { x.done = !x.done; save(); render(); }, 250);
-      });
-      row.addEventListener("dblclick", () => { clearTimeout(aTimer); openEdit(x.id); });
-      dayDiv.appendChild(row);
-    });
-    wrap.appendChild(dayDiv);
+    let label;
+    if (iso === t) label = d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
+    else if (iso < t) label = "Überfällig";
+    else label = d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
+    wrap.appendChild(calColumn(label, groups[iso], iso < t, iso === t, iso));
   });
 
   if (!keys.length) wrap.innerHTML = '<div class="empty">Keine Aufgaben mit Fälligkeitsdatum.</div>';
