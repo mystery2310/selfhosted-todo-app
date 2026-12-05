@@ -829,10 +829,9 @@
   }
   .td-desc:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .td-desc:focus-visible { outline: none; }
-  /* Die Titel-Zeile haengt mit der Checkbox ins linke Padding aus, damit Titel, Beschreibung
-     und Kommentare alle links auf derselben Linie starten. */
-  .td-title-row { margin-left: -34px; }
-  .td-check { margin-right: 22px; }
+  /* Todoist-Layout: Checkbox bleibt am Rand, Titel/Beschreibung/Kommentare starten alle
+     auf der gleichen Linie unter dem Titel (Einzug = Checkbox 22px + Lücke 12px). */
+  .td-desc, #subtaskList, .subtask-add, .td-comments { margin-left: 34px; }
   .td-addline {
     border-color: transparent; background: none; color: var(--text-dim); font-size: 14px;
     padding: 8px 2px; text-align: left;
