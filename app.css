@@ -106,9 +106,8 @@
   .task:last-child { border-bottom: none; }
   .task.dragging { opacity: .4; }
   .task.drag-over { border-bottom: 2px solid var(--accent); }
-  .task:hover { background: var(--accent-soft); border-radius: 8px; }
-  .task .grip { color: transparent; cursor: grab; user-select: none; width: 0; overflow: hidden; }
-  .task:hover .grip { color: var(--text-dim); width: auto; }
+  .task:hover { background: var(--accent-soft); }
+  .task .grip { display: none; }
   .check {
     width: 18px; height: 18px; min-width: 18px; border-radius: 50%; border: 1.5px solid var(--text-dim);
     background: none; cursor: pointer; position: relative; flex: none;

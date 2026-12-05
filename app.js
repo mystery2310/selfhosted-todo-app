@@ -567,9 +567,6 @@ function taskEl(task) {
   el.draggable = true;
   el.dataset.id = task.id;
 
-  const grip = document.createElement("span");
-  grip.className = "grip"; grip.textContent = "⠿";
-
   const check = document.createElement("button");
   check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
   check.onclick = () => { task.done = !task.done; save(); render(); };
@@ -628,7 +625,7 @@ function taskEl(task) {
   delBtn.onclick = () => { state.tasks = state.tasks.filter(t => t.id !== task.id); save(); render(); };
   actions.append(editBtn, delBtn);
 
-  el.append(grip, check, body, actions);
+  el.append(check, body, actions);
 
   // drag & drop
   el.addEventListener("dragstart", e => { dragId = task.id; el.classList.add("dragging"); });
