@@ -102,6 +102,12 @@
   <select id="editList"></select>
   <label>Fällig am</label>
   <input id="editDue" type="date">
+  <div class="due-quick" id="dueQuick">
+    <button type="button" data-days="0">Heute</button>
+    <button type="button" data-days="1">Morgen</button>
+    <button type="button" data-days="7">+ 1 Woche</button>
+    <button type="button" data-days="clear" class="danger">Kein Datum</button>
+  </div>
   <label>Priorität</label>
   <select id="editPriority">
     <option value="0">Keine</option>

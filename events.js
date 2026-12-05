@@ -71,6 +71,8 @@ function openEdit(id) {
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}" ${task.listId === l.id ? "selected" : ""}>${l.name}</option>`).join("");
   $("#editDialog").showModal();
+  $("#editTitle").focus();
+  $("#editTitle").select();
 }
 $("#editSave").onclick = () => {
   const task = state.tasks.find(t => t.id === editingId);
@@ -86,9 +88,24 @@ $("#editSave").onclick = () => {
 };
 $("#editCancel").onclick = () => $("#editDialog").close();
 $("#editDelete").onclick = () => {
+  if (!confirm("Aufgabe wirklich löschen?")) return;
   state.tasks = state.tasks.filter(t => t.id !== editingId);
   save(); $("#editDialog").close(); render();
 };
+
+// Enter = Speichern (außer im Notiz-Feld), Quick-Datum-Buttons
+$("#editDialog").addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+    e.preventDefault();
+    $("#editSave").click();
+  }
+});
+$("#dueQuick").addEventListener("click", e => {
+  const b = e.target.closest("button[data-days]");
+  if (!b) return;
+  if (b.dataset.days === "clear") { $("#editDue").value = ""; return; }
+  $("#editDue").value = fmtLocal(addDays(new Date(), parseInt(b.dataset.days, 10)));
+});
 
 // ---------- Neues/bearbeitetes Projekt Dialog ----------
 let editingListId = null;

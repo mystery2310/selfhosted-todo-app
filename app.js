@@ -11,7 +11,20 @@ function todayStr() { return fmtLocal(new Date()); }
 function parseISO(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function startOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+// Lesbares Datum für die Anzeige: „Heute“, „Morgen“, Wochentag, sonst „5. Dez.
+function humanDue(iso) {
+  const d = parseISO(iso);
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const diff = Math.round((d - now) / 86400000);
+  if (diff === 0) return "Heute";
+  if (diff === 1) return "Morgen";
+  if (diff === -1) return "Gestern";
+  if (diff > 1 && diff < 7) return FULL_DAYS[d.getDay()];
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + (sameYear ? "" : " " + d.getFullYear());
+}
 const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const FULL_DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni",
   "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const MONTH_SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
@@ -190,6 +203,15 @@ function renderListBody() {
   const wrap = $("#taskList");
   wrap.innerHTML = "";
   const tasks = visibleTasks().filter(task => isInView(task));
+
+  // Untertitel mit Aufgabenzahl
+  const sub = $("#viewSub");
+  if (sub) {
+    sub.textContent = tasks.length
+      ? tasks.length + (tasks.length === 1 ? " Aufgabe" : " Aufgaben") +
+        (state.filter === "all" ? " (inkl. erledigten)" : "")
+      : "";
+  }
 
   const emptyMessages = {
     inbox: "Inbox leer. Schnell erfassen, später planen – Aufgaben ohne Datum oder Projekt landen hier.",
@@ -540,7 +562,8 @@ function buildAgendaView() {
 
 function taskEl(task) {
   const el = document.createElement("div");
-  el.className = "task" + (task.done ? " done" : "");
+  el.className = "task" + (task.done ? " done" : "") +
+    (task.priority === 2 ? " p2" : task.priority === 1 ? " p1" : "");
   el.draggable = true;
   el.dataset.id = task.id;
 
@@ -572,10 +595,12 @@ function taskEl(task) {
   if (task.due) {
     const d = document.createElement("span");
     const overdue = !task.done && task.due < todayStr();
-    d.className = "tag due" + (overdue ? " overdue" : "");
-    d.textContent = task.due;
-    if (overdue) {
-      d.title = "Klick: auf heute verschieben";
+    const isToday = task.due === todayStr();
+    d.className = "tag due" + (overdue ? " overdue" : "") + (!task.done && isToday ? " today" : "");
+    d.textContent = humanDue(task.due);
+    d.title = task.due; // volles Datum als Tooltip
+    if (overdue && !task.done) {
+      d.title = task.due + " – Klick: auf heute verschieben";
       d.style.cursor = "pointer";
       d.onclick = e => { e.stopPropagation(); task.due = todayStr(); save(); render(); };
     }
@@ -584,8 +609,10 @@ function taskEl(task) {
   const listName = state.lists.find(l => l.id === task.listId);
   if (listName) {
     const l = document.createElement("span");
-    l.className = "tag"; l.style.cssText = "background:var(--bg);color:var(--text-dim)";
-    l.textContent = listName.name;
+    l.className = "tag proj-tag";
+    const dot = document.createElement("span");
+    dot.className = "pdot"; dot.style.background = listName.color || "#64748b";
+    l.append(dot, listName.name);
     meta.appendChild(l);
   }
   if (meta.children.length) body.appendChild(meta);

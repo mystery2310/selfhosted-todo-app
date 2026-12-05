@@ -105,6 +105,10 @@
   }
   .task.dragging { opacity: .4; }
   .task.drag-over { border-color: var(--accent); border-style: dashed; }
+  .task:hover { box-shadow: 0 2px 6px rgba(0,0,0,.10), 0 6px 20px rgba(0,0,0,.06); }
+  /* Prioritäts-Akzent am Kartenrand */
+  .task.p1 { border-left: 3px solid var(--warn); }
+  .task.p2 { border-left: 3px solid var(--danger); }
   .task .grip { color: var(--text-dim); cursor: grab; padding-top: 2px; user-select:none; }
   .check {
     width: 20px; height: 20px; min-width: 20px; border-radius: 50%; border: 2px solid var(--text-dim);
@@ -127,7 +131,10 @@
   .tag.prio-1 { background: var(--bg); color: var(--text-dim); }
   .tag.prio-2 { background: transparent; color: var(--danger); font-weight: 700; }
   .tag.due { background: var(--bg); color: var(--text-dim); }
-  .tag.due.overdue { background: transparent; color: var(--danger); }
+  .tag.due.today { background: var(--accent-soft); color: var(--accent); }
+  .tag.due.overdue { background: transparent; color: var(--danger); font-weight: 700; }
+  .tag.proj-tag { display: inline-flex; align-items: center; gap: 5px; background: var(--bg); color: var(--text-dim); }
+  .tag.proj-tag .pdot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
   .task-actions { display:flex; gap: 4px; opacity: 0; transition: opacity .15s; }
   .task:hover .task-actions { opacity: 1; }
   .task-actions button {
@@ -320,6 +327,15 @@
   }
   .dialog-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight:600; }
   .dialog-btns .danger { color: var(--danger); }
+
+  /* Quick-Datum-Buttons im Bearbeiten-Dialog */
+  .due-quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .due-quick button {
+    padding: 4px 11px; font-size: 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text-dim);
+  }
+  .due-quick button:hover { border-color: var(--accent); color: var(--accent); }
+  .due-quick button.danger:hover { border-color: var(--danger); color: var(--danger); }
 
   @media (max-width: 640px) {
     aside { width: 64px; }
