@@ -60,11 +60,13 @@ $("#rescheduleAllBtn").onclick = () => {
   save(); render();
 };
 
-// ---------- Edit dialog ----------
+// ---------- Task-Details (Todoist-Optik, Änderungen werden sofort gespeichert) ----------
 function openEdit(id) {
   const task = state.tasks.find(t => t.id === id);
   if (!task) return;
   editingId = id;
+  const ln = state.lists.find(l => l.id === task.listId);
+  $("#tdProj").textContent = ln ? "# " + ln.name : "Ohne Projekt";
   $("#editTitle").value = task.title;
   $("#editDesc").value = task.desc || "";
   $("#editDue").value = task.due || "";
@@ -72,47 +74,194 @@ function openEdit(id) {
   const sel = $("#editList");
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}" ${task.listId === l.id ? "selected" : ""}>${l.name}</option>`).join("");
-  $("#editDialog").showModal();
+  updateCheck();
   renderSubtaskList(task);
+  renderLabelPicker(task);
+  renderComments(task);
+  $("#subtaskAddRow").style.display = "none";
+  $("#tdMenu").style.display = "none";
+  $("#editDialog").showModal();
   $("#editTitle").focus();
   $("#editTitle").select();
 }
-$("#editSave").onclick = () => {
-  const task = state.tasks.find(t => t.id === editingId);
-  if (task) {
-    task.title = $("#editTitle").value.trim() || task.title;
-    task.desc = $("#editDesc").value.trim();
-    task.due = $("#editDue").value || null;
-    task.priority = parseInt($("#editPriority").value, 10);
-    task.listId = $("#editList").value || null;
-    save(); render();
-  }
-  $("#editDialog").close();
+
+function openTask() { return state.tasks.find(t => t.id === editingId); }
+
+function updateCheck() {
+  const t = openTask();
+  $("#tdCheck").classList.toggle("done", !!t?.done);
+}
+
+// Titel / Notiz: bei Enter oder Blur speichern
+$("#editTitle").addEventListener("change", e => {
+  const t = openTask(); if (!t) return;
+  t.title = e.target.value.trim() || t.title;
+  e.target.value = t.title;
+  save(); render();
+});
+$("#editTitle").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); e.target.blur(); }
+});
+$("#editDesc").addEventListener("change", e => {
+  const t = openTask(); if (!t) return;
+  t.desc = e.target.value.trim(); save(); render();
+});
+$("#editDue").addEventListener("change", e => {
+  const t = openTask(); if (!t) return;
+  t.due = e.target.value || null; save(); render();
+});
+$("#editPriority").addEventListener("change", e => {
+  const t = openTask(); if (!t) return;
+  t.priority = parseInt(e.target.value, 10); save(); render();
+});
+$("#editList").addEventListener("change", e => {
+  const t = openTask(); if (!t) return;
+  t.listId = e.target.value || null;
+  const ln = state.lists.find(l => l.id === t.listId);
+  $("#tdProj").textContent = ln ? "# " + ln.name : "Ohne Projekt";
+  save(); render();
+});
+$("#tdCheck").onclick = () => {
+  const t = openTask(); if (!t) return;
+  t.done = !t.done; updateCheck(); save(); render();
 };
-$("#editCancel").onclick = () => $("#editDialog").close();
-$("#editDelete").onclick = () => {
-  const task = state.tasks.find(t => t.id === editingId);
+
+// Kopfzeile: Schließen, Vor/Zurück, ⋯-Menü
+$("#tdClose").onclick = () => $("#editDialog").close();
+function navTask(dir) {
+  const sorted = state.tasks.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const idx = sorted.findIndex(t => t.id === editingId);
+  const next = sorted[idx + dir];
+  if (next) openEdit(next.id);
+}
+$("#tdPrev").onclick = () => navTask(-1);
+$("#tdNext").onclick = () => navTask(1);
+$("#tdMore").onclick = () => {
+  const m = $("#tdMenu");
+  m.style.display = m.style.display === "none" ? "block" : "none";
+};
+$("#editDialog").addEventListener("click", e => {
+  if (!e.target.closest("#tdMore") && !e.target.closest("#tdMenu")) $("#tdMenu").style.display = "none";
+});
+$("#tdDelete").onclick = () => {
+  const task = openTask(); if (!task) return;
   const snapshot = JSON.parse(JSON.stringify(task));
   state.tasks = state.tasks.filter(t => t.id !== editingId);
   save(); $("#editDialog").close(); render();
-  showToast("Aufgabe gelöscht", () => {
-    state.tasks.push(snapshot);
-    save(); render();
-  });
+  showToast("Aufgabe gelöscht", () => { state.tasks.push(snapshot); save(); render(); });
+};
+$("#tdDup").onclick = () => {
+  const t = openTask(); if (!t) return;
+  const copy = JSON.parse(JSON.stringify(t));
+  copy.id = uid(); copy.title = t.title + " (Kopie)"; copy.done = false;
+  copy.subtasks = (copy.subtasks || []).map(s => ({ ...s, done: false }));
+  state.tasks.push(copy);
+  save(); render(); openEdit(copy.id);
 };
 
-// Enter = Speichern (außer im Notiz-Feld), Quick-Datum-Buttons
-$("#editDialog").addEventListener("keydown", e => {
-  if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
-    e.preventDefault();
-    $("#editSave").click();
+// Unteraufgaben
+function renderSubtaskList(task) {
+  const wrap = $("#subtaskList");
+  wrap.innerHTML = "";
+  (task.subtasks || []).forEach(s => {
+    const row = document.createElement("div");
+    row.className = "subtask-row" + (s.done ? " done" : "");
+    const cb = document.createElement("button");
+    cb.type = "button"; cb.className = "subtask-check" + (s.done ? " done" : "");
+    cb.onclick = () => { s.done = !s.done; save(); render(); renderSubtaskList(task); };
+    const title = document.createElement("span");
+    title.className = "subtask-title"; title.textContent = s.title;
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "subtask-del"; del.textContent = "✕"; del.title = "Löschen";
+    del.onclick = () => { task.subtasks = task.subtasks.filter(x => x.id !== s.id); save(); render(); renderSubtaskList(task); };
+    row.append(cb, title, del);
+    wrap.appendChild(row);
+  });
+}
+$("#subtaskToggle").onclick = () => {
+  const row = $("#subtaskAddRow");
+  const show = row.style.display === "none";
+  row.style.display = show ? "flex" : "none";
+  if (show) $("#subtaskInput").focus();
+};
+function addSubtask() {
+  const t = openTask(); if (!t) return;
+  const val = $("#subtaskInput").value.trim();
+  if (!val) return;
+  t.subtasks = t.subtasks || [];
+  t.subtasks.push({ id: uid(), title: val, done: false });
+  $("#subtaskInput").value = "";
+  save(); render(); renderSubtaskList(t);
+  $("#subtaskInput").focus();
+}
+$("#subtaskAddBtn").onclick = addSubtask;
+$("#subtaskInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); addSubtask(); }
+});
+
+// Labels im Dialog zuweisen
+function renderLabelPicker(task) {
+  const wrap = $("#editLabels");
+  wrap.innerHTML = "";
+  if (!state.labels.length) {
+    const hint = document.createElement("span");
+    hint.className = "hint"; hint.textContent = "Noch keine Labels.";
+    wrap.appendChild(hint);
+    return;
   }
+  state.labels.forEach(lb => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    const on = (task.labels || []).includes(lb.id);
+    chip.className = "label-chip" + (on ? " on" : "");
+    chip.style.color = lb.color;
+    chip.style.borderColor = on ? lb.color : "var(--border)";
+    chip.style.background = on ? lb.color + "22" : "none";
+    chip.textContent = lb.name;
+    chip.onclick = () => {
+      task.labels = task.labels || [];
+      const i = task.labels.indexOf(lb.id);
+      if (i >= 0) task.labels.splice(i, 1); else task.labels.push(lb.id);
+      save(); render(); renderLabelPicker(task);
+    };
+    wrap.appendChild(chip);
+  });
+}
+
+// Kommentare (einfach: nur Text, wer = lokaler Nutzer „M“)
+function renderComments(task) {
+  const wrap = $("#commentList");
+  wrap.innerHTML = "";
+  (task.comments || []).forEach(c => {
+    const row = document.createElement("div");
+    row.className = "comment-item";
+    const av = document.createElement("span");
+    av.className = "comment-avatar"; av.textContent = "M";
+    const txt = document.createElement("span");
+    txt.className = "comment-text"; txt.textContent = c.text;
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "comment-del"; del.textContent = "✕"; del.title = "Löschen";
+    del.onclick = () => { task.comments = task.comments.filter(x => x.id !== c.id); save(); render(); renderComments(task); };
+    row.append(av, txt, del);
+    wrap.appendChild(row);
+  });
+}
+$("#commentInput").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const t = openTask(); if (!t) return;
+  const text = e.target.value.trim();
+  if (!text) return;
+  t.comments = t.comments || [];
+  t.comments.push({ id: uid(), text, ts: Date.now() });
+  e.target.value = "";
+  save(); render(); renderComments(t);
 });
 $("#dueQuick").addEventListener("click", e => {
   const b = e.target.closest("button[data-days]");
   if (!b) return;
-  if (b.dataset.days === "clear") { $("#editDue").value = ""; return; }
-  $("#editDue").value = fmtLocal(addDays(new Date(), parseInt(b.dataset.days, 10)));
+  if (b.dataset.days === "clear") $("#editDue").value = "";
+  else $("#editDue").value = fmtLocal(addDays(new Date(), parseInt(b.dataset.days, 10)));
+  $("#editDue").dispatchEvent(new Event("change")); // sofort speichern wie beim manuellen Datum
 });
 
 // ---------- Neues/bearbeitetes Projekt Dialog ----------

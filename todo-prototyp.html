@@ -110,41 +110,72 @@
   </form>
 </main>
 
-<!-- Edit-Dialog -->
+<!-- Edit-Dialog (Todoist-artige Task-Details) -->
 <dialog id="editDialog">
-  <h2>Aufgabe bearbeiten</h2>
-  <label>Titel</label>
-  <input id="editTitle" type="text">
-  <label>Notiz</label>
-  <textarea id="editDesc"></textarea>
-  <label>Labels</label>
-  <div id="editLabels" class="label-picker"></div>
-  <label>Unteraufgaben</label>
-  <div id="subtaskList" class="subtask-list"></div>
-  <div class="subtask-add">
-    <input id="subtaskInput" type="text" placeholder="Unteraufgabe hinzufügen…">
-    <button type="button" id="subtaskAddBtn">＋</button>
+  <div class="td-head">
+    <span class="td-proj" id="tdProj"></span>
+    <span class="td-head-actions">
+      <button type="button" id="tdPrev" title="Vorherige Aufgabe">︿</button>
+      <button type="button" id="tdNext" title="Nächste Aufgabe">﹀</button>
+      <button type="button" id="tdMore" title="Mehr">⋯</button>
+      <button type="button" id="tdClose" title="Schließen">✕</button>
+    </span>
   </div>
-  <label>Projekt</label>
-  <select id="editList"></select>
-  <label>Fällig am</label>
-  <input id="editDue" type="date">
-  <div class="due-quick" id="dueQuick">
-    <button type="button" data-days="0">Heute</button>
-    <button type="button" data-days="1">Morgen</button>
-    <button type="button" data-days="7">+ 1 Woche</button>
-    <button type="button" data-days="clear" class="danger">Kein Datum</button>
+  <div class="td-menu" id="tdMenu" style="display:none">
+    <button type="button" id="tdDup">⧉ Duplizieren</button>
+    <button type="button" class="danger" id="tdDelete">✕ Löschen</button>
   </div>
-  <label>Priorität</label>
-  <select id="editPriority">
-    <option value="0">Keine</option>
-    <option value="1">Wichtig</option>
-    <option value="2">Dringend</option>
-  </select>
-  <div class="dialog-btns">
-    <button type="button" class="danger" id="editDelete">Löschen</button>
-    <button type="button" id="editCancel">Abbrechen</button>
-    <button type="button" class="primary" id="editSave">Speichern</button>
+  <div class="td-body">
+    <div class="td-main">
+      <div class="td-title-row">
+        <button type="button" class="td-check" id="tdCheck" title="Erledigt"></button>
+        <input id="editTitle" class="td-title" type="text">
+      </div>
+      <textarea id="editDesc" class="td-desc" placeholder="Beschreibung hinzufügen…"></textarea>
+      <div id="subtaskList" class="subtask-list"></div>
+      <div class="subtask-add">
+        <button type="button" class="td-addline" id="subtaskToggle">＋ Unteraufgabe hinzufügen</button>
+        <div class="subtask-add-row" id="subtaskAddRow" style="display:none">
+          <input id="subtaskInput" type="text" placeholder="Unteraufgabe hinzufügen…">
+          <button type="button" id="subtaskAddBtn" title="Hinzufügen">＋</button>
+        </div>
+      </div>
+      <div class="td-comments">
+        <div id="commentList" class="comment-list"></div>
+        <div class="comment-input-row">
+          <span class="comment-avatar">M</span>
+          <input id="commentInput" type="text" placeholder="Kommentieren">
+        </div>
+      </div>
+    </div>
+    <div class="td-meta">
+      <div class="td-meta-row">
+        <span class="td-meta-label">Projekt</span>
+        <select id="editList" class="td-select"></select>
+      </div>
+      <div class="td-meta-row">
+        <span class="td-meta-label">Datum</span>
+        <input id="editDue" type="date">
+        <div class="due-quick" id="dueQuick">
+          <button type="button" data-days="0">Heute</button>
+          <button type="button" data-days="1">Morgen</button>
+          <button type="button" data-days="7">+ 1 Woche</button>
+          <button type="button" data-days="clear">Kein Datum</button>
+        </div>
+      </div>
+      <div class="td-meta-row">
+        <span class="td-meta-label">Priorität</span>
+        <select id="editPriority" class="td-select">
+          <option value="0">Keine</option>
+          <option value="1">Wichtig</option>
+          <option value="2">Dringend</option>
+        </select>
+      </div>
+      <div class="td-meta-row">
+        <span class="td-meta-label">Etiketten</span>
+        <div id="editLabels" class="label-picker"></div>
+      </div>
+    </div>
   </div>
 </dialog>
 
