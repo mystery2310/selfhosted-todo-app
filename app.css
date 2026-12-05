@@ -421,3 +421,47 @@
   }
   .mini-select:hover { border-color: var(--accent); color: var(--text); }
   .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
+
+  /* ---------- Demnaechst-Ansicht: Spalten pro Tag (Todoist-Optik) ---------- */
+  #taskList.upcoming-cols {
+    display: flex; gap: 14px; align-items: flex-start;
+    overflow-x: auto; padding-bottom: 60px;
+  }
+  .dem-col {
+    width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px;
+  }
+  .dem-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; }
+  .dem-head-label { font-size: 14px; font-weight: 700; }
+  .overdue-col .dem-head-label { color: var(--text-dim); }
+  .dem-count { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+  .dem-body { display: flex; flex-direction: column; gap: 8px; }
+  .dem-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; box-shadow: var(--shadow); cursor: pointer;
+    transition: box-shadow .1s;
+  }
+  .dem-card:hover { box-shadow: 0 2px 6px rgba(0,0,0,.12), 0 6px 20px rgba(0,0,0,.08); }
+  .dem-card.dragging { opacity: .4; }
+  .dem-top { display: flex; align-items: flex-start; gap: 10px; }
+  .dem-check {
+    width: 18px; height: 18px; min-width: 18px; border-radius: 50%;
+    border: 1.5px solid var(--text-dim); background: none; cursor: pointer;
+    margin-top: 1px; position: relative;
+  }
+  .dem-check:hover { border-color: var(--accent); }
+  .dem-card.done .dem-check { background: var(--green); border-color: var(--green); }
+  .dem-card.done .dem-check::after {
+    content: ""; position: absolute; left: 4px; top: 1px; width: 5px; height: 8px;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .dem-title { font-size: 14px; font-weight: 500; word-break: break-word; flex: 1; }
+  .dem-card.p2 .dem-title { font-weight: 700; }
+  .dem-card.done .dem-title { text-decoration: line-through; color: var(--text-dim); }
+  .dem-meta { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-left: 28px; }
+  .dem-meta-item { font-size: 12px; color: var(--text-dim); }
+  .dem-meta-item.overdue { color: var(--danger); font-weight: 600; }
+  .dem-add {
+    border: none; background: none; color: var(--text-dim); font-size: 13px;
+    text-align: left; padding: 6px 8px; cursor: pointer; border-radius: 8px;
+  }
+  .dem-add:hover { color: var(--accent); background: var(--accent-soft); }

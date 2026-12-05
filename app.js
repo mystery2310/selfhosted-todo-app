@@ -221,7 +221,7 @@ function renderSidebar() {
 
   // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
   if (state.mode === "list") {
-    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig", inbox: "Inbox", upcoming: "Geplant" };
+    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig", inbox: "Inbox", upcoming: "Demnächst" };
     const p = state.lists.find(l => l.id === state.view);
     $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
@@ -358,26 +358,130 @@ function renderListBody() {
     reschBtn.style.display = (state.view === "overdue" && overdueCount) ? "" : "none";
   }
 
-  // Geplant-View: nach Datum gruppieren, wie die Agenda (aber klick-/editierbar)
-  if (state.view === "upcoming" && tasks.length) {
+  // Demnächst-Ansicht: Spalten pro Tag (wie Todoist), nur mit Fälligkeitsdatum
+  if (state.view === "upcoming") {
+    wrap.classList.add("upcoming-cols");
     const groups = {};
-    tasks.forEach(t => (groups[t.due] = groups[t.due] || []).push(t));
+    tasks.forEach(t => { if (t.due) (groups[t.due] = groups[t.due] || []).push(t); });
+    const keys = Object.keys(groups).sort();
     const today = todayStr();
-    Object.keys(groups).sort().forEach(iso => {
-      const h = document.createElement("div");
-      h.className = "group-header";
-      const d = parseISO(iso);
-      let label = DAY_NAMES[(d.getDay() + 6) % 7] + ", " + d.getDate() + ". " + MONTH_NAMES[d.getMonth()];
-      if (iso === today) label = "Heute · " + label;
-      else if (iso < today) label = "Überfällig · " + label;
-      h.textContent = label;
-      wrap.appendChild(h);
-      groups[iso].forEach(task => wrap.appendChild(taskEl(task)));
-    });
+    // Überfällig-Spalte zuerst, wenn es überfällige gibt
+    const sorted = keys.filter(k => k < today);
+    const rest = keys.filter(k => k >= today);
+    sorted.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], true)));
+    rest.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], false)));
+    if (!keys.length) {
+      wrap.innerHTML = `<div class="empty">${emptyMessages.upcoming}</div>`;
+    }
     return;
   }
+  wrap.classList.remove("upcoming-cols");
 
   tasks.forEach(task => wrap.appendChild(taskEl(task)));
+}
+
+// ---------- Demnächst-Spalte pro Tag (Todoist-Optik: Karten statt Zeilen) ----------
+function demColumn(iso, tasks, isOverdue) {
+  const today = todayStr();
+  const col = document.createElement("div");
+  col.className = "dem-col" + (isOverdue ? " overdue-col" : "");
+
+  const head = document.createElement("div");
+  head.className = "dem-head";
+  const d = parseISO(iso);
+  const label = document.createElement("span");
+  label.className = "dem-head-label";
+  if (iso === today) {
+    label.innerHTML = "";
+    label.textContent = d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + " · Heute";
+  } else if (iso < today) {
+    label.textContent = "Überfällig";
+  } else {
+    label.textContent = d.getDate() + ". " + MONTH_SHORT[d.getMonth()];
+  }
+  const count = document.createElement("span");
+  count.className = "dem-count";
+  count.textContent = tasks.length;
+  head.append(label, count);
+  col.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "dem-body";
+  tasks.forEach(t => body.appendChild(demCard(t)));
+
+  // ＋ Aufgabe hinzufügen (pro Spalte, wie Todoist)
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dem-add";
+  add.textContent = "＋ Aufgabe hinzufügen";
+  add.onclick = () => { $("#newDue").value = iso; $("#newTitle").focus(); };
+  col.append(body, add);
+  return col;
+}
+
+function demCard(task) {
+  const today = todayStr();
+  const overdue = !task.done && task.due < today;
+  const el = document.createElement("div");
+  el.className = "dem-card" + (task.done ? " done" : "") + (overdue ? " overdue" : "") +
+    (task.priority === 2 ? " p2" : "");
+  el.draggable = true;
+
+  const top = document.createElement("div");
+  top.className = "dem-top";
+  const check = document.createElement("button");
+  check.type = "button";
+  check.className = "dem-check";
+  check.title = task.done ? "Wieder öffnen" : "Erledigt";
+  check.onclick = e => { e.stopPropagation(); task.done = !task.done; save(); render(); };
+  const title = document.createElement("div");
+  title.className = "dem-title";
+  title.textContent = task.title;
+  top.append(check, title);
+  el.appendChild(top);
+
+  // Meta-Zeile(n) wie Todoist: Datum (rot wenn überfällig) · Projekt (#farbig) · Label (#farbig)
+  const meta = document.createElement("div");
+  meta.className = "dem-meta";
+  if (task.due) {
+    const m = document.createElement("span");
+    m.className = "dem-meta-item" + (overdue ? " overdue" : "");
+    m.textContent = "◷ " + humanDue(task.due);
+    m.title = task.due;
+    meta.appendChild(m);
+  }
+  const ln = state.lists.find(l => l.id === task.listId);
+  if (ln) {
+    const m = document.createElement("span");
+    m.className = "dem-meta-item";
+    m.style.color = ln.color || "#64748b";
+    m.textContent = "⌕ " + ln.name;
+    meta.appendChild(m);
+  }
+  (task.labels || []).forEach(lid => {
+    const lb = state.labels.find(x => x.id === lid);
+    if (!lb) return;
+    const m = document.createElement("span");
+    m.className = "dem-meta-item";
+    m.style.color = lb.color;
+    m.textContent = "# " + lb.name;
+    meta.appendChild(m);
+  });
+  const subs = task.subtasks || [];
+  if (subs.length) {
+    const m = document.createElement("span");
+    m.className = "dem-meta-item";
+    m.textContent = "☑ " + subs.filter(s => s.done).length + "/" + subs.length;
+    meta.appendChild(m);
+  }
+  if (meta.children.length) el.appendChild(meta);
+
+  // Klick auf Karte = bearbeiten (wie Todoist-Task-Details); Doppelklick auch
+  el.addEventListener("click", () => openEdit(task.id));
+  el.addEventListener("dblclick", e => e.stopPropagation());
+  el.addEventListener("dragstart", () => { dragId = task.id; el.classList.add("dragging"); });
+  el.addEventListener("dragend", () => { dragId = null; el.classList.remove("dragging"); });
+  return el;
 }
 
 // ---------- Kalender ----------
