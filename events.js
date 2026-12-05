@@ -1,6 +1,22 @@
+// ---------- Bestätigungs-Dialog im App-Stil (statt confirm()) ----------
+function askConfirm(title, text, okLabel = "Löschen") {
+  return new Promise(resolve => {
+    $("#confirmTitle").textContent = title;
+    $("#confirmText").textContent = text;
+    $("#confirmOk").textContent = okLabel;
+    const dlg = $("#confirmDialog");
+    const done = v => { dlg.close(); $("#confirmOk").onclick = $("#confirmCancel").onclick = dlg.onclick = null; resolve(v); };
+    $("#confirmOk").onclick = () => done(true);
+    $("#confirmCancel").onclick = () => done(false);
+    dlg.onclick = e => { if (e.target === dlg) done(false); };
+    dlg.addEventListener("cancel", () => done(false), { once: true });
+    dlg.showModal();
+  });
+}
+
 // ---------- Projekte ----------
-function deleteList(id) {
-  if (!confirm("Projekt löschen? Die Aufgaben darin bleiben erhalten (ohne Projekt).")) return;
+async function deleteList(id) {
+  if (!await askConfirm("Projekt löschen?", "Die Aufgaben darin bleiben erhalten (ohne Projekt).")) return;
   state.lists = state.lists.filter(l => l.id !== id);
   state.tasks.forEach(t => { if (t.listId === id) t.listId = null; });
   if (state.view === id) state.view = "all";
@@ -39,6 +55,7 @@ $("#addForm").addEventListener("submit", e => {
     desc: $("#newDesc").value.trim(),
     listId: parsed.listId || (state.lists.some(l => l.id === state.view) ? state.view : null),
     due: $("#newDue").value || parsed.due || (state.mode === "calendar" ? state.calAnchor : null),
+    time: parsed.time || null,
     priority: parsed.priority !== null ? parsed.priority : prioFromField,
     labels: parsed.labels || [],
     subtasks: [],
@@ -54,8 +71,8 @@ $("#addForm").addEventListener("submit", e => {
 });
 
 // ---------- Überfällig: alle auf heute verschieben ----------
-$("#rescheduleAllBtn").onclick = () => {
-  if (!confirm("Alle überfälligen Aufgaben auf heute verschieben?")) return;
+$("#rescheduleAllBtn").onclick = async () => {
+  if (!await askConfirm("Alle auf heute verschieben?", "Alle überfälligen Aufgaben bekommen das Datum heute.", "Verschieben")) return;
   state.tasks.forEach(t => { if (!t.done && t.due && t.due < todayStr()) t.due = todayStr(); });
   save(); render();
 };

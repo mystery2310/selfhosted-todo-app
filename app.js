@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.2";
+window.APP_VERSION = "v0.9.3";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -13,8 +13,12 @@ function todayStr() { return fmtLocal(new Date()); }
 function parseISO(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function startOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-// Lesbares Datum für die Anzeige: „Heute“, „Morgen“, Wochentag, sonst „5. Dez.
-function humanDue(iso) {
+// Lesbares Datum für die Anzeige: „Heute“, „Morgen“, Wochentag, sonst „5. Dez.“ (+ Uhrzeit falls vorhanden)
+function humanDue(iso, task) {
+  const base = humanDueBase(iso);
+  return task && task.time ? base + " · " + task.time : base;
+}
+function humanDueBase(iso) {
   const d = parseISO(iso);
   const now = new Date(); now.setHours(0, 0, 0, 0);
   const diff = Math.round((d - now) / 86400000);
@@ -66,6 +70,7 @@ state.noDateOpen = !!state.noDateOpen;
 state.labels = state.labels || [];
 state.sort = state.sort || "manual";
 state.prioFilter = state.prioFilter || "all";
+state.doneOpen = !!state.doneOpen;
 state.labelFilter = state.labelFilter || "all";
 
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -90,9 +95,11 @@ function isInView(task, listId) {
 // "Report morgen !2 @Arbeit" → { title, due, priority, listId, hints }
 const WEEKDAYS = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 };
 
+let taskTime = null;
 function parseQuickAdd(raw) {
   const hints = [];
   window._quickLabels = [];
+  taskTime = null;
   let title = " " + raw + " ";
   let due = null, priority = null, listId = null;
 
@@ -124,29 +131,46 @@ function parseQuickAdd(raw) {
     return " ";
   });
 
-  // Datum: heute / morgen / übermorgen / Wochentag (nächster, mindestens morgen)
-  const dm = title.match(/\s(heute|morgen|übermorgen)\b/i);
-  if (dm) {
-    const w = dm[1].toLowerCase();
-    const offset = w === "heute" ? 0 : w === "morgen" ? 1 : 2;
+  // Uhrzeit: „14:30“, „14.30“ oder „um 14:30“ → Datum + Uhrzeit-Tooltip
+  const hm = title.match(/\s(?:um\s)?(\d{1,2})[:.](\d{2})\b/);
+  let timeStr = null;
+  if (hm) {
+    const hh = parseInt(hm[1], 10), mm = parseInt(hm[2], 10);
+    if (hh < 24 && mm < 60) { timeStr = String(hh).padStart(2, "0") + ":" + mm; }
+    title = title.replace(hm[0], " ");
+  }
+
+  // Datum: heute / morgen / übermorgen / englische + deutsche Wochentage
+  const dm = title.match(/\s(heute|morgen|übermorgen|today|tomorrow)\b/i);
+  const dmNorm = dm && /today/i.test(dm[1]) ? "heute" : dm && /tomorrow/i.test(dm[1]) ? "morgen" : dm && dm[1];
+  if (dmNorm) {
+    const offset = dmNorm === "heute" ? 0 : dmNorm === "morgen" ? 1 : 2;
     due = fmtLocal(addDays(new Date(), offset));
-    hints.push({ type: "date", label: dm[1][0].toUpperCase() + dm[1].slice(1) });
+    hints.push({ type: "date", label: dmNorm[0].toUpperCase() + dmNorm.slice(1) + (timeStr ? " " + timeStr : "") });
     title = title.replace(dm[0], " ");
   } else {
-    const wKeys = Object.keys(WEEKDAYS).join("|");
+    const EN_DAYS = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+    const allDays = Object.assign({}, WEEKDAYS, EN_DAYS);
+    const wKeys = Object.keys(allDays).join("|");
     const wm = title.match(new RegExp("\\s(" + wKeys + ")\\b", "i"));
     if (wm) {
-      const target = WEEKDAYS[wm[1].toLowerCase()];
+      const key = wm[1].toLowerCase();
+      const target = allDays[key];
       const cur = (new Date().getDay() + 6) % 7; // Mo=0 … So=6
       let diff = (target - cur + 7) % 7;
       if (diff === 0) diff = 7; // „freitag“ Freitag = heute → nächsten Freitag
       due = fmtLocal(addDays(new Date(), diff));
-      hints.push({ type: "date", label: wm[1][0].toUpperCase() + wm[1].slice(1) });
+      hints.push({ type: "date", label: wm[1][0].toUpperCase() + wm[1].slice(1) + (timeStr ? " " + timeStr : "") });
       title = title.replace(wm[0], " ");
     }
   }
+  if (timeStr && due) {
+    // Uhrzeit als Tooltip-Anmerkung am Titel speichern
+    hints.push({ type: "time", label: "⏰ " + timeStr });
+    taskTime = timeStr;
+  }
 
-  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, labels: window._quickLabels || [], hints };
+  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, time: taskTime, labels: window._quickLabels || [], hints };
 }
 
 function visibleTasks() {
@@ -305,8 +329,12 @@ function boardCard(task) {
     const d = document.createElement("span");
     const overdue = !task.done && task.due < todayStr();
     d.className = "tag due" + (overdue ? " overdue" : "") + (task.due === todayStr() ? " today" : "");
-    d.textContent = humanDue(task.due);
-    d.title = task.due;
+    d.textContent = humanDue(task.due, task);
+    d.title = overdue ? task.due + " – Klick: auf heute verschieben" : task.due;
+    if (overdue && !task.done) {
+      d.style.cursor = "pointer";
+      d.onclick = e => { e.stopPropagation(); task.due = todayStr(); save(); render(); };
+    }
     meta.appendChild(d);
   }
   (task.labels || []).forEach(lid => {
@@ -341,13 +369,14 @@ function renderListBody() {
   wrap.innerHTML = "";
   const tasks = visibleTasks().filter(task => isInView(task));
 
-  // Untertitel mit Aufgabenzahl
+  // Untertitel mit Aufgabenzahl inkl. erledigter, wie bei Todoist
   const sub = $("#viewSub");
   if (sub) {
-    sub.textContent = tasks.length
-      ? tasks.length + (tasks.length === 1 ? " Aufgabe" : " Aufgaben") +
-        (state.filter === "all" ? " (inkl. erledigten)" : "")
-      : "";
+    if (tasks.length) {
+      const nDone = tasks.filter(t => t.done).length;
+      sub.textContent = tasks.length + (tasks.length === 1 ? " Aufgabe" : " Aufgaben") +
+        (nDone ? " (" + nDone + " erledigt)" : "");
+    } else sub.textContent = "";
   }
 
   const emptyMessages = {
@@ -369,7 +398,22 @@ function renderListBody() {
 
   // Geplant: normales Listen-Layout wie Alle Aufgaben / Heute fällig / Inbox
 
-  tasks.forEach(task => wrap.appendChild(taskEl(task)));
+  // Todoist-Verhalten: offene Aufgaben oben, erledigte in einklappbarem Bereich unten
+  const openT = tasks.filter(t => !t.done);
+  const doneT = tasks.filter(t => t.done);
+  openT.forEach(task => wrap.appendChild(taskEl(task)));
+  if (doneT.length && state.filter !== "open") {
+    const sep = document.createElement("div");
+    sep.className = "done-sep";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "done-toggle";
+    btn.textContent = "✓ Erledigt (" + doneT.length + ") " + (state.doneOpen ? "▾" : "▸");
+    btn.onclick = () => { state.doneOpen = !state.doneOpen; save(); render(); };
+    sep.appendChild(btn);
+    wrap.appendChild(sep);
+    if (state.doneOpen) doneT.forEach(task => wrap.appendChild(taskEl(task)));
+  }
 }
 
 // ---------- Demnächst-Spalte pro Tag (Todoist-Optik: Karten statt Zeilen) ----------
@@ -448,7 +492,7 @@ function demCard(task) {
   if (task.due) {
     const m = document.createElement("span");
     m.className = "dem-meta-item" + (overdue ? " overdue" : "");
-    m.textContent = "◷ " + humanDue(task.due);
+    m.textContent = "◷ " + humanDue(task.due, task);
     m.title = task.due;
     meta.appendChild(m);
   }
@@ -857,7 +901,7 @@ function taskEl(task) {
     const overdue = !task.done && task.due < todayStr();
     const isToday = task.due === todayStr();
     d.className = "tag due" + (overdue ? " overdue" : "") + (!task.done && isToday ? " today" : "");
-    d.textContent = humanDue(task.due);
+    d.textContent = humanDue(task.due, task);
     d.title = task.due; // volles Datum als Tooltip
     if (overdue && !task.done) {
       d.title = task.due + " – Klick: auf heute verschieben";
