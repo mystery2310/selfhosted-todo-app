@@ -823,15 +823,20 @@
   .td-title:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .td-title:focus-visible { outline: none; }
   .td-desc {
-    width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    width: auto; border: 1px solid var(--border); background: var(--bg); color: var(--text);
     font-size: 14px; font-family: inherit; resize: vertical; min-height: 54px;
     padding: 8px 12px; outline: none; line-height: 1.5; border-radius: var(--radius-sm);
+    box-sizing: border-box; align-self: stretch;
   }
   .td-desc:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .td-desc:focus-visible { outline: none; }
   /* Todoist-Layout: Beschreibung & Unteraufgaben erhalten den Einzug unter dem Titel;
      Kommentare starten wieder links auf der Titel-Ebene (wie Kommentarfeld-Design). */
   .td-desc, #subtaskList, .subtask-add { margin-left: 34px; }
+  /* Kommentarblock bündig links mit Titel (Avatar am Rand), aber auf voller Breite bis zum rechten Rand */
+  /* Kommentarblock bündig links mit Titel (Avatar am Rand) und rechts bis zur Trennlinie */
+  .td-comments { margin-left: 0; margin-right: 0; }
+  .comment-input-row { margin-left: 0; margin-right: 0; }
   .td-addline {
     border-color: transparent; background: none; color: var(--text-dim); font-size: 14px;
     padding: 8px 2px; text-align: left;
@@ -855,8 +860,9 @@
     color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
   }
   .comment-input-row input {
-    flex: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
+    flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
     color: var(--text); padding: 8px 14px; font-size: 13px; font-family: inherit; outline: none;
+    box-sizing: border-box;
   }
   .comment-input-row input:focus { border-color: var(--accent); }
   .td-meta {
