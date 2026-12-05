@@ -206,7 +206,7 @@
   .week-col.today .week-head .dname { color: var(--accent); }
   .week-col.today .week-head .dnum { background: var(--accent); color: #fff; }
   .week-add {
-    position: absolute; top: 6px; left: 6px; border: none; background: none; cursor: pointer;
+    position: absolute; top: 6px; right: 6px; border: none; background: none; cursor: pointer;
     color: var(--text-dim); font-size: 15px; width: 22px; height: 22px; border-radius: 6px;
     opacity: 0; transition: opacity .1s; line-height: 1;
   }
@@ -214,21 +214,38 @@
   .week-add:hover { background: var(--accent-soft); color: var(--accent); }
   .week-body { flex: 1; padding: 6px; display: flex; flex-direction: column; gap: 5px; overflow-y: auto; }
 
-  /* Todoist-Blöcke: Farbe = Priorität */
+  /* Todoist-Stil: flache Zeilen, farbiger Linksrands = Priorität, Kreis-Checkbox */
   .cal-chip {
-    border-radius: 6px; padding: 6px 8px; font-size: 12px; font-weight: 500;
-    cursor: pointer; word-break: break-word; border: 1px solid transparent;
+    display: flex; align-items: center; gap: 7px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-left-width: 3px; border-radius: 6px;
+    padding: 5px 8px; font-size: 12px; cursor: pointer;
   }
-  .cal-chip.c-p0 { background: var(--bg); border-color: var(--border); color: var(--text); }
-  .cal-chip.c-p1 { background: #d97706; color: #fff; }
-  .cal-chip.c-p2 { background: #dc2626; color: #fff; }
+  .cal-chip.c-p0 { border-left-color: var(--border); }
+  .cal-chip.c-p1 { border-left-color: #d97706; }
+  .cal-chip.c-p2 { border-left-color: #dc2626; }
+  .cal-chip.overdue { border-left-color: #dc2626; }
+  .cal-chip.overdue .chip-title { color: var(--danger); }
+  .cal-chip:hover { background: var(--accent-soft); }
   .cal-chip.dragging { opacity: .4; }
+  .cal-chip.done { opacity: .55; }
+  .cal-chip.done .chip-title { text-decoration: line-through; color: var(--text-dim); }
+  .chip-check {
+    width: 14px; height: 14px; min-width: 14px; border-radius: 50%;
+    border: 1.5px solid var(--text-dim); position: relative; flex: none;
+  }
+  .chip-check:hover { border-color: var(--accent); }
+  .cal-chip.done .chip-check { background: var(--green); border-color: var(--green); }
+  .cal-chip.done .chip-check::after {
+    content: ""; position: absolute; left: 3px; top: 0; width: 4px; height: 7px;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .chip-title { flex: 1; min-width: 0; word-break: break-word; }
   .chip-proj-dot {
-    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-    margin-right: 6px; vertical-align: baseline; border: 1px solid rgba(255,255,255,.5);
+    width: 8px; height: 8px; border-radius: 50%; flex: none;
+    display: inline-block;
   }
   .mchip.dragging { opacity: .4; }
-  .cal-chip.done { text-decoration: line-through; opacity: .5; }
 
   .month-grid {
     display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
@@ -256,9 +273,10 @@
   .mnum { font-size: 12px; font-weight: 600; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
   .month-cell.today .mnum { background: var(--accent); color: #fff; border-radius: 50%; }
   .mchip {
-    font-size: 10px; background: var(--bg); border-radius: 4px; padding: 1px 5px;
+    font-size: 11px; background: var(--bg); border-radius: 4px; padding: 2px 6px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--border);
   }
+  .mchip:hover { background: var(--accent-soft); }
   .mchip.done { text-decoration: line-through; color: var(--text-dim); }
   .mchip.p1 { border-left-color: #d97706; }
   .mchip.p2 { border-left-color: #dc2626; }

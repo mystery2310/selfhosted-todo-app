@@ -463,15 +463,25 @@ function quickAdd(iso) {
 
 function calChip(task) {
   const el = document.createElement("div");
-  el.className = "cal-chip c-p" + task.priority + (task.done ? " done" : "");
+  const overdue = !task.done && task.due && task.due < todayStr();
+  el.className = "cal-chip c-p" + task.priority +
+    (task.done ? " done" : "") + (overdue ? " overdue" : "");
   el.draggable = true;
-  el.textContent = task.title;
+
+  // Kreis-Checkbox wie in Todoist (Klick toggelt, ohne Drag auszulösen)
+  const check = document.createElement("span");
+  check.className = "chip-check";
+  check.addEventListener("click", e => { e.stopPropagation(); task.done = !task.done; save(); render(); });
+  const title = document.createElement("span");
+  title.className = "chip-title"; title.textContent = task.title;
+  el.append(check, title);
+
   const ln = state.lists.find(l => l.id === task.listId);
   if (ln) {
     const dot = document.createElement("span");
     dot.className = "chip-proj-dot";
     dot.style.background = ln.color || "#64748b";
-    el.prepend(dot);
+    el.appendChild(dot);
   }
   el.title = [ln ? ln.name : "",
     task.priority === 2 ? "Dringend" : task.priority === 1 ? "Wichtig" : ""]
