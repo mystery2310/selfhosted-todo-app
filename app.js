@@ -341,6 +341,13 @@ function render() {
     bulkBar.style.display = show ? "flex" : "none";
     if (show) $("#bulkCount").textContent = selCount + " ausgewählt";
   }
+  // Auswahl-Modus: Button-Hervorhebung + Hint
+  const selBtn = $("#selectModeBtn");
+  if (selBtn) selBtn.classList.toggle("active", !!state.selectMode);
+  const hint = $("#selectModeHint");
+  const dragHint = $("#dragHint");
+  if (hint) hint.style.display = (listMode && state.selectMode) ? "" : "none";
+  if (dragHint) dragHint.style.display = (listMode && !state.selectMode) ? "" : "none";
   const boardMode = state.mode === "board";
   $("#listToolbar").style.display = listMode ? "flex" : "none";
   $("#calBar").style.display = (listMode || boardMode) ? "none" : "flex";
@@ -366,6 +373,7 @@ function selectedTasks() {
 }
 function clearSelection() {
   state.selection = {};
+  state.selectMode = false;
   save(); render();
 }
 
@@ -1153,19 +1161,25 @@ function addSlotGrip(slot, key) {
 }
 
 function taskEl(task) {
+  const selMode = !!state.selectMode;
   const el = document.createElement("div");
   el.className = "task" + (task.done ? " done" : "") +
     (task.priority === 2 ? " p2" : task.priority === 1 ? " p1" : "") +
-    (state.selection[task.id] ? " selected" : "");
+    (state.selection[task.id] ? " selected" : "") +
+    (selMode ? " select-mode" : "");
   el.draggable = true;
   el.dataset.id = task.id;
 
   const check = document.createElement("button");
   check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
   check.onclick = e => { e.stopPropagation(); toggleTask(task); };
-  // Bulk-Auswahl: Strg/Cmd-Klick auf die Zeile wählt ab (ohne Bearbeiten zu öffnen)
+  // Im Auswahl-Modus: Klick wählt ab; sonst nur Strg/Cmd/Shift-Klick (ohne Bearbeiten zu öffnen)
   el.addEventListener("click", e => {
-    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+    if (selMode) {
+      e.preventDefault();
+      state.selection[task.id] = !state.selection[task.id];
+      save(); render();
+    } else if (e.ctrlKey || e.metaKey || e.shiftKey) {
       e.preventDefault();
       state.selection[task.id] = !state.selection[task.id];
       save(); render();
@@ -1310,7 +1324,14 @@ function taskEl(task) {
     save(); render();
   });
 
-  // Klick auf die Karte = Bearbeiten (einheitlich wie im Rest der App)
-  el.addEventListener("click", () => openEdit(task.id));
+  // Klick auf die Karte: im Auswahl-Modus auswählen, sonst Bearbeiten (einheitlich wie im Rest der App)
+  el.addEventListener("click", () => {
+    if (state.selectMode) {
+      state.selection[task.id] = !state.selection[task.id];
+      save(); render();
+      return;
+    }
+    openEdit(task.id);
+  });
   return el;
 }

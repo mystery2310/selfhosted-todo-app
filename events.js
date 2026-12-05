@@ -83,6 +83,15 @@ $("#rescheduleAllBtn").onclick = async () => {
 // Auswahl per Strg/Cmd-Klick auf eine Task-Zeile (siehe taskEl in app.js)
 $("#bulkClear").onclick = () => { clearSelection(); };
 
+// "Auswahl"-Modus in der Listenansicht an/aus: Klick wählt Tasks direkt aus,
+// die Bulk-Leiste erscheint sobald etwas markiert ist.
+$("#selectModeBtn").onclick = () => {
+  state.selectMode = !state.selectMode;
+  if (!state.selectMode) clearSelection();
+  else save();
+  render();
+};
+
 $("#bulkDone").onclick = () => {
   const tasks = selectedTasks().filter(t => !t.done);
   if (!tasks.length) return;
@@ -243,7 +252,7 @@ function renderRepeatUI(rep) {
   const nWrap = $("#repeatWrap");
   $("#repeatN").value = n;
   $("#repeatUnit").textContent = val === "everyweeks" ? "Wochen" : "Tage";
-  // "Alle n Tage/Wochen" => Dropdown bleibt sichtbar (damit die Option weiter wechselbar ist)
+  // "Alle n Tage/Wochen" => Zahlenfeld sichtbar, Dropdown per CSS ausgeblendet (Quick-Buttons wechseln die Option)
   const showN = (val === "everydays" || val === "everyweeks");
   nWrap.style.display = showN ? "" : "none";
   sel.style.display = "";
@@ -255,6 +264,13 @@ function renderRepeatUI(rep) {
   wkWrap.querySelectorAll(".repeat-day").forEach(b => {
     b.classList.toggle("on", wd.includes(parseInt(b.dataset.dow, 10)));
   });
+  // Quick-Buttons: aktive Option hervorheben
+  const qWrap = $("#repeatQuick");
+  if (qWrap) {
+    qWrap.querySelectorAll("button[data-repeat]").forEach(b => {
+      b.classList.toggle("on", b.dataset.repeat === val);
+    });
+  }
 }
 
 function currentRepeat() {
@@ -288,6 +304,26 @@ $("#repeatWeekdays").addEventListener("click", e => {
   if (!b) return;
   b.classList.toggle("on");
   if (editingId === null) return;
+  const t = openTask(); if (!t) return;
+  t.repeat = currentRepeat(); save(); render();
+});
+
+// Quick-Buttons unter der Wiederholung (wie beim Datum: 1 Klick, aktive Option hervorgehoben)
+$("#repeatQuick").addEventListener("click", e => {
+  const b = e.target.closest("button[data-repeat]");
+  if (!b) return;
+  const sel = $("#editRepeat");
+  const v = b.dataset.repeat;
+  if (v === "none") {
+    // mevcut Wochentage/Intervall zurücksetzen
+    document.querySelectorAll("#repeatWeekdays .repeat-day").forEach(d => d.classList.remove("on"));
+    $("#repeatN").value = 1;
+  } else if ((v === "everydays" || v === "everyweeks") && (!$("#repeatN").value || $("#repeatN").value == 1)) {
+    $("#repeatN").value = 2; // sinnvolle Vorgabe, damit der Rhythmus sichtbar wirkt
+  }
+  sel.value = v;
+  renderRepeatUI(currentRepeat());
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.repeat = currentRepeat(); save(); render();
 });

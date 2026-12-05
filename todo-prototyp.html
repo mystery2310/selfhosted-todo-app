@@ -75,7 +75,9 @@
     </select>
     <span class="spacer"></span>
     <button class="chip warn" id="rescheduleAllBtn" style="display:none" title="Alle überfälligen Aufgaben auf heute verschieben">↻ Alle auf heute</button>
-    <span class="sort-hint">Drag &amp; Drop zum Sortieren</span>
+    <button class="chip" id="selectModeBtn" title="Mehrere Aufgaben auswählen (Markierungs-Modus an/aus)">☑ Auswahl</button>
+    <span class="sort-hint" id="selectModeHint" style="display:none">Klicken zum Auswählen · Strg+Klick für mehrere</span>
+    <span class="sort-hint" id="dragHint">Drag &amp; Drop zum Sortieren</span>
   </div>
 
   <div class="toolbar" id="calBar" style="display:none">
@@ -214,6 +216,14 @@
             <button type="button" class="repeat-day" data-dow="5" title="Freitag">Fr</button>
             <button type="button" class="repeat-day" data-dow="6" title="Samstag">Sa</button>
             <button type="button" class="repeat-day" data-dow="0" title="Sonntag">So</button>
+          </div>
+          <div id="repeatQuick" class="due-quick">
+            <button type="button" data-repeat="none">Nie</button>
+            <button type="button" data-repeat="daily">Täglich</button>
+            <button type="button" data-repeat="weekly">Wöchentlich</button>
+            <button type="button" data-repeat="monthly">Monatlich</button>
+            <button type="button" data-repeat="everydays">Alle n Tage</button>
+            <button type="button" data-repeat="everyweeks">Alle n Wochen</button>
           </div>
         </div>
       </div>

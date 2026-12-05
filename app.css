@@ -821,12 +821,14 @@
     font-size: 22px; font-weight: 700; padding: 8px 12px !important; border-radius: var(--radius-sm);
   }
   .td-title:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .td-title:focus-visible { outline: none; }
   .td-desc {
     width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
     font-size: 14px; font-family: inherit; resize: vertical; min-height: 54px;
     padding: 8px 12px; outline: none; line-height: 1.5; border-radius: var(--radius-sm);
   }
   .td-desc:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .td-desc:focus-visible { outline: none; }
   .td-addline {
     border-color: transparent; background: none; color: var(--text-dim); font-size: 14px;
     padding: 8px 2px; text-align: left;
@@ -957,11 +959,16 @@
   .repeat-box { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
   .repeat-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .repeat-row select { flex: 1; min-width: 150px; }
+  /* "Alle n Tage/Wochen": Dropdown ausblenden, Labels klein wie die Quick-Buttons */
+  .repeat-n { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+  .repeat-row:has(.repeat-n:not([style*="none"])) .sel-wrap { display: none; }
+  /* Quick-Buttons unter der Wiederholung: aktive Option hervorgehoben wie Todoist-Chips */
+  #repeatQuick button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; background: var(--accent-soft); }
   .repeat-n { display: inline-flex; align-items: center; gap: 6px; }
   .repeat-n input {
-    width: 52px; padding: 5px 8px; text-align: center;
+    width: 46px; padding: 3px 6px; text-align: center;
     border: 1px solid var(--border); border-radius: var(--radius-sm);
-    background: var(--panel); color: var(--text); font-family: inherit; font-size: 13px;
+    background: var(--panel); color: var(--text); font-family: inherit; font-size: 12px;
   }
   .repeat-weekdays { display: flex; gap: 4px; flex-wrap: wrap; }
   .repeat-day {
@@ -985,3 +992,6 @@
   .bulk-bar .chip.danger { color: var(--danger); }
   .bulk-bar .chip.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, .08); }
   .task.selected { background: var(--accent-soft); border-color: var(--accent); }
+  /* Auswahl-Modus: Zeilen wirken klickbar wie eine Checkbox-Liste */
+  .task.select-mode { cursor: pointer; }
+  .task.select-mode .task-body { pointer-events: none; }
