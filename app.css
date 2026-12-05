@@ -90,6 +90,8 @@
     background: var(--panel); color: var(--text-dim); cursor: pointer; font-size: 13px;
   }
   .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip.warn { color: var(--warn); border-color: var(--warn); }
+  .chip.warn:hover { background: var(--warn); color: #fff; }
   .toolbar .spacer { flex: 1; }
   .sort-hint { color: var(--text-dim); font-size: 12px; }
 
@@ -137,6 +139,22 @@
 
   .empty {
     text-align: center; padding: 70px 20px; color: var(--text-dim); font-size: 14px;
+    max-width: 420px; margin: 0 auto; line-height: 1.6;
+  }
+
+  /* Quick-Add-Hinweise (erkannte Tokens) */
+  .quick-hints { display: flex; gap: 6px; padding: 0 28px 8px; flex-wrap: wrap; }
+  .qh {
+    font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text-dim);
+  }
+  .qh.qh-date { background: #d97706; border-color: #d97706; color: #fff; }
+  .qh.qh-prio { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Gruppen-Header in der Geplant-Ansicht */
+  .group-header {
+    font-size: 12px; font-weight: 700; color: var(--text-dim);
+    padding: 14px 2px 6px; letter-spacing: .03em;
   }
 
   /* ---------- Kalender ---------- */

@@ -56,9 +56,62 @@ const $ = sel => document.querySelector(sel);
 
 function isInView(task, listId) {
   if (state.view === "all") return true;
+  if (state.view === "inbox") return !task.listId;
   if (state.view === "today") return task.due === todayStr();
+  if (state.view === "upcoming") return !!task.due;
   if (state.view === "overdue") return task.due && task.due < todayStr();
   return task.listId === listId; // eigenes Projekt
+}
+
+// ---------- Quick Add Parser (Mini-Tokens, inspiriert von Todoist) ----------
+// "Report morgen !2 @Arbeit" → { title, due, priority, listId, hints }
+const WEEKDAYS = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 };
+
+function parseQuickAdd(raw) {
+  const hints = [];
+  let title = " " + raw + " ";
+  let due = null, priority = null, listId = null;
+
+  // Priorität: !1 / !2 / !3
+  title = title.replace(/\s!(\d)\b/g, (m, p) => {
+    priority = Math.max(0, Math.min(3, parseInt(p, 10)));
+    hints.push({ type: "prio", label: priority === 2 ? "Dringend" : priority === 1 ? "Wichtig" : "Keine" });
+    return " ";
+  });
+
+  // Projekt: @Name (passender Name im Titel, Groß-/Kleinschreibung egal)
+  title = title.replace(/\s@([\wäöüÄÖÜß-]+)\b/g, (m, name) => {
+    const l = state.lists.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (l) {
+      listId = l.id;
+      hints.push({ type: "proj", label: l.name, color: l.color });
+    }
+    return " ";
+  });
+
+  // Datum: heute / morgen / übermorgen / Wochentag (nächster, mindestens morgen)
+  const dm = title.match(/\s(heute|morgen|übermorgen)\b/i);
+  if (dm) {
+    const w = dm[1].toLowerCase();
+    const offset = w === "heute" ? 0 : w === "morgen" ? 1 : 2;
+    due = fmtLocal(addDays(new Date(), offset));
+    hints.push({ type: "date", label: dm[1][0].toUpperCase() + dm[1].slice(1) });
+    title = title.replace(dm[0], " ");
+  } else {
+    const wKeys = Object.keys(WEEKDAYS).join("|");
+    const wm = title.match(new RegExp("\\s(" + wKeys + ")\\b", "i"));
+    if (wm) {
+      const target = WEEKDAYS[wm[1].toLowerCase()];
+      const cur = (new Date().getDay() + 6) % 7; // Mo=0 … So=6
+      let diff = (target - cur + 7) % 7;
+      if (diff === 0) diff = 7; // „freitag“ Freitag = heute → nächsten Freitag
+      due = fmtLocal(addDays(new Date(), diff));
+      hints.push({ type: "date", label: wm[1][0].toUpperCase() + wm[1].slice(1) });
+      title = title.replace(wm[0], " ");
+    }
+  }
+
+  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, hints };
 }
 
 function visibleTasks() {
@@ -91,7 +144,9 @@ function render() {
 function renderSidebar() {
   const open = state.tasks.filter(t => !t.done);
   $("#countAll").textContent = open.length || "";
+  $("#countInbox").textContent = open.filter(t => !t.listId).length || "";
   $("#countToday").textContent = open.filter(t => t.due === todayStr()).length || "";
+  $("#countUpcoming").textContent = open.filter(t => t.due).length || "";
   $("#countOverdue").textContent = open.filter(t => t.due && t.due < todayStr()).length || "";
 
   // Projekte-Navigation
@@ -120,7 +175,7 @@ function renderSidebar() {
 
   // header (nur im Listen-Modus; Kalender setzt seinen eigenen Titel)
   if (state.mode === "list") {
-    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig" };
+    const titles = { all: "Alle Aufgaben", today: "Heute fällig", overdue: "Überfällig", inbox: "Inbox", upcoming: "Geplant" };
     const p = state.lists.find(l => l.id === state.view);
     $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
@@ -136,9 +191,42 @@ function renderListBody() {
   wrap.innerHTML = "";
   const tasks = visibleTasks().filter(task => isInView(task));
 
+  const emptyMessages = {
+    inbox: "Inbox leer. Schnell erfassen, später planen – Aufgaben ohne Datum oder Projekt landen hier.",
+    upcoming: "Nichts geplant. Gib einer Aufgabe ein Datum (z. B. „morgen“), um sie hier zu sehen.",
+    today: "Heute ist nichts fällig. 🎉",
+    overdue: "Keine überfälligen Aufgaben. ✨"
+  };
   if (!tasks.length) {
-    wrap.innerHTML = `<div class="empty">Nichts zu sehen.</div>`;
+    wrap.innerHTML = `<div class="empty">${emptyMessages[state.view] || "Nichts zu sehen."}</div>`;
   }
+
+  // Überfällig-View: „Alle auf heute“-Button einblenden
+  const reschBtn = $("#rescheduleAllBtn");
+  if (reschBtn) {
+    const overdueCount = state.tasks.filter(t => !t.done && t.due && t.due < todayStr()).length;
+    reschBtn.style.display = (state.view === "overdue" && overdueCount) ? "" : "none";
+  }
+
+  // Geplant-View: nach Datum gruppieren, wie die Agenda (aber klick-/editierbar)
+  if (state.view === "upcoming" && tasks.length) {
+    const groups = {};
+    tasks.forEach(t => (groups[t.due] = groups[t.due] || []).push(t));
+    const today = todayStr();
+    Object.keys(groups).sort().forEach(iso => {
+      const h = document.createElement("div");
+      h.className = "group-header";
+      const d = parseISO(iso);
+      let label = DAY_NAMES[(d.getDay() + 6) % 7] + ", " + d.getDate() + ". " + MONTH_NAMES[d.getMonth()];
+      if (iso === today) label = "Heute · " + label;
+      else if (iso < today) label = "Überfällig · " + label;
+      h.textContent = label;
+      wrap.appendChild(h);
+      groups[iso].forEach(task => wrap.appendChild(taskEl(task)));
+    });
+    return;
+  }
+
   tasks.forEach(task => wrap.appendChild(taskEl(task)));
 }
 
@@ -486,6 +574,11 @@ function taskEl(task) {
     const overdue = !task.done && task.due < todayStr();
     d.className = "tag due" + (overdue ? " overdue" : "");
     d.textContent = task.due;
+    if (overdue) {
+      d.title = "Klick: auf heute verschieben";
+      d.style.cursor = "pointer";
+      d.onclick = e => { e.stopPropagation(); task.due = todayStr(); save(); render(); };
+    }
     meta.appendChild(d);
   }
   const listName = state.lists.find(l => l.id === task.listId);

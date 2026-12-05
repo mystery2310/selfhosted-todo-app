@@ -11,6 +11,10 @@
 <aside>
   <div class="logo"><span>✓</span><b>ToDo</b></div>
 
+  <button class="nav-btn" data-view="inbox">
+    <span class="label-text">Inbox</span>
+    <span class="count" id="countInbox"></span>
+  </button>
   <button class="nav-btn" data-view="all">
     <span class="label-text">Alle Aufgaben</span>
     <span class="count" id="countAll"></span>
@@ -18,6 +22,10 @@
   <button class="nav-btn" data-view="today">
     <span class="label-text">Heute fällig</span>
     <span class="count" id="countToday"></span>
+  </button>
+  <button class="nav-btn" data-view="upcoming">
+    <span class="label-text">Geplant</span>
+    <span class="count" id="countUpcoming"></span>
   </button>
   <button class="nav-btn" data-view="overdue">
     <span class="label-text">Überfällig</span>
@@ -28,7 +36,7 @@
   <div id="listNav"></div>
   <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neues Projekt</span></button>
 
-  <footer>Prototyp v0.6<br>Daten: localStorage</footer>
+  <footer>Prototyp v0.7<br>Daten: localStorage</footer>
 </aside>
 
 <main>
@@ -46,6 +54,7 @@
     <button class="chip active" data-filter="open">Offen</button>
     <button class="chip" data-filter="done">Erledigt</button>
     <button class="chip" data-filter="all">Alle</button>
+    <button class="chip warn" id="rescheduleAllBtn" style="display:none" title="Alle überfälligen Aufgaben auf heute verschieben">↻ Alle auf heute</button>
     <span class="spacer"></span>
     <span class="sort-hint">Drag &amp; Drop zum Sortieren</span>
   </div>
@@ -67,8 +76,10 @@
   <div id="taskList"></div>
   <div id="calWrap" style="display:none"></div>
 
+  <div id="quickHints" class="quick-hints" style="display:none"></div>
+
   <form id="addForm" autocomplete="off">
-    <input type="text" id="newTitle" placeholder="Neue Aufgabe… (Enter zum Hinzufügen)" required>
+    <input type="text" id="newTitle" placeholder="Neue Aufgabe… z. B. „Report morgen !2 @Arbeit“ (Enter zum Hinzufügen)" required>
     <select id="newPriority" title="Priorität">
       <option value="0">Keine</option>
       <option value="1">Wichtig</option>

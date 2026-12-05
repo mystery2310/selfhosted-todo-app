@@ -7,27 +7,56 @@ function deleteList(id) {
   save(); render();
 }
 
-// ---------- Add form ----------
+// ---------- Quick Add ----------
+function renderQuickHints(raw) {
+  const box = $("#quickHints");
+  const parsed = parseQuickAdd(raw);
+  if (!parsed.hints.length) { box.style.display = "none"; box.innerHTML = ""; return; }
+  box.innerHTML = "";
+  parsed.hints.forEach(h => {
+    const c = document.createElement("span");
+    c.className = "qh qh-" + h.type;
+    if (h.type === "proj" && h.color) c.style.borderColor = h.color;
+    c.textContent = h.label;
+    box.appendChild(c);
+  });
+  box.style.display = "flex";
+}
+
+$("#newTitle").addEventListener("input", e => renderQuickHints(e.target.value));
+
 $("#addForm").addEventListener("submit", e => {
   e.preventDefault();
-  const title = $("#newTitle").value.trim();
+  const parsed = parseQuickAdd($("#newTitle").value);
+  const title = parsed.title;
   if (!title) return;
   const maxOrder = Math.max(-1, ...state.tasks.map(t => t.order ?? 0));
+  // Priorität: Token (!n) schlägt Dropdown; Datum: Feld schlägt Token
+  const prioFromField = parseInt($("#newPriority").value, 10) || 0;
   state.tasks.push({
     id: uid(),
     title,
     desc: $("#newDesc").value.trim(),
-    listId: state.lists.some(l => l.id === state.view) ? state.view : null,
-    due: $("#newDue").value || (state.mode === "calendar" ? state.calAnchor : null),
-    priority: parseInt($("#newPriority").value, 10) || 0,
+    listId: parsed.listId || (state.lists.some(l => l.id === state.view) ? state.view : null),
+    due: $("#newDue").value || parsed.due || (state.mode === "calendar" ? state.calAnchor : null),
+    priority: parsed.priority !== null ? parsed.priority : prioFromField,
     done: false,
     order: maxOrder + 1,
   });
   save();
   $("#newTitle").value = ""; $("#newDue").value = ""; $("#newDesc").value = "";
+  $("#newPriority").value = "0";
+  $("#quickHints").style.display = "none";
   render();
   $("#newTitle").focus();
 });
+
+// ---------- Überfällig: alle auf heute verschieben ----------
+$("#rescheduleAllBtn").onclick = () => {
+  if (!confirm("Alle überfälligen Aufgaben auf heute verschieben?")) return;
+  state.tasks.forEach(t => { if (!t.done && t.due && t.due < todayStr()) t.due = todayStr(); });
+  save(); render();
+};
 
 // ---------- Edit dialog ----------
 function openEdit(id) {
@@ -109,6 +138,12 @@ $("#listCancel").onclick = () => $("#listDialog").close();
 document.querySelectorAll("[data-view]").forEach(b => {
   b.onclick = () => { state.view = b.dataset.view; state.mode = "list"; save(); render(); };
 });
+
+// Sanitize: alter State mit unbekanntem View → zurück zu „all“
+if (!["all", "today", "overdue", "inbox", "upcoming"].includes(state.view) &&
+    !state.lists.some(l => l.id === state.view)) {
+  state.view = "all";
+}
 document.querySelectorAll("[data-filter]").forEach(b => {
   b.onclick = () => { state.filter = b.dataset.filter; render(); };
 });
