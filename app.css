@@ -815,17 +815,18 @@
   }
   .td-check:hover { border-color: var(--accent); }
   .td-check.done { background: var(--accent); border-color: var(--accent); }
+  /* Titel & Beschreibung: wie Kommentarfeld hervorgehoben (Rahmen + bg, Akzent bei Fokus) */
   .td-title {
-    flex: 1; border: none !important; background: none !important; box-shadow: none !important;
-    font-size: 22px !important; font-weight: 700; padding: 4px 2px !important; border-radius: var(--radius-sm);
+    flex: 1; border: 1px solid var(--border); background: var(--bg);
+    font-size: 22px; font-weight: 700; padding: 8px 12px !important; border-radius: var(--radius-sm);
   }
-  .td-title:focus { background: var(--bg) !important; }
+  .td-title:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .td-desc {
-    width: 100%; border: none; background: none; color: var(--text);
+    width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--text);
     font-size: 14px; font-family: inherit; resize: vertical; min-height: 54px;
-    padding: 6px 2px; outline: none; line-height: 1.5;
+    padding: 8px 12px; outline: none; line-height: 1.5; border-radius: var(--radius-sm);
   }
-  .td-desc:focus { background: var(--bg); border-radius: var(--radius-sm); }
+  .td-desc:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .td-addline {
     border-color: transparent; background: none; color: var(--text-dim); font-size: 14px;
     padding: 8px 2px; text-align: left;
@@ -949,3 +950,38 @@
 
   /* ---------- Uhrzeit-Badge am Due-Tag ---------- */
   .time-badge { font-size: 11px; opacity: .8; }
+
+  /* ---------- v0.9.6: Wiederholende Aufgaben ---------- */
+  .repeat-badge { font-size: 12px; opacity: .85; cursor: default; }
+  .task.done .repeat-badge { opacity: .5; }
+  .repeat-box { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+  .repeat-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .repeat-row select { flex: 1; min-width: 150px; }
+  .repeat-n { display: inline-flex; align-items: center; gap: 6px; }
+  .repeat-n input {
+    width: 52px; padding: 5px 8px; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--panel); color: var(--text); font-family: inherit; font-size: 13px;
+  }
+  .repeat-weekdays { display: flex; gap: 4px; flex-wrap: wrap; }
+  .repeat-day {
+    width: 30px; height: 28px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--panel); color: var(--text-dim); font-size: 12px; font-weight: 600;
+    font-family: inherit; cursor: pointer; transition: all .1s;
+  }
+  .repeat-day:hover { border-color: var(--accent); color: var(--accent); }
+  .repeat-day.on {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+
+  /* ---------- v0.9.6: Bulk-Editing ---------- */
+  .bulk-bar {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 28px; padding: 8px 12px;
+    background: var(--panel); border: 1px solid var(--accent);
+    border-radius: var(--radius); box-shadow: 0 2px 10px rgba(79, 70, 229, .12);
+  }
+  .bulk-count { font-size: 13px; font-weight: 700; color: var(--accent); margin-right: 4px; }
+  .bulk-bar .chip.danger { color: var(--danger); }
+  .bulk-bar .chip.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, .08); }
+  .task.selected { background: var(--accent-soft); border-color: var(--accent); }

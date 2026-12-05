@@ -92,6 +92,28 @@
     <span class="sort-hint">Ziehen zum Verschieben · Doppelklick zum Bearbeiten</span>
   </div>
 
+  <!-- Bulk-Aktionsleiste (erscheint bei markierten Aufgaben) -->
+  <div id="bulkBar" class="bulk-bar" style="display:none">
+    <span id="bulkCount" class="bulk-count"></span>
+    <button type="button" class="chip" id="bulkDone" title="Markierte Aufgaben abhaken">✓ Erledigt</button>
+    <select id="bulkDue" class="mini-select" title="Fälligkeit der markierten Aufgaben setzen">
+      <option value="">📅 Datum…</option>
+      <option value="0">Heute</option>
+      <option value="1">Morgen</option>
+      <option value="7">+ 1 Woche</option>
+      <option value="clear">Ohne Datum</option>
+    </select>
+    <select id="bulkPrio" class="mini-select" title="Priorität der markierten Aufgaben setzen">
+      <option value="">⚑ Prio…</option>
+      <option value="0">Keine</option>
+      <option value="1">Wichtig</option>
+      <option value="2">Dringend</option>
+    </select>
+    <button type="button" class="chip danger" id="bulkDelete" title="Markierte Aufgaben löschen">🗑 Löschen</button>
+    <span class="spacer"></span>
+    <button type="button" class="chip" id="bulkClear">Auswahl aufheben ✕</button>
+  </div>
+
   <div id="taskList"></div>
   <div id="boardWrap" style="display:none"></div>
   <div id="calWrap" style="display:none"></div>
@@ -166,6 +188,34 @@
           <option value="1">Wichtig</option>
           <option value="2">Dringend</option>
         </select>
+      </div>
+      <div class="td-meta-row">
+        <span class="td-meta-label">Wiederholung</span>
+        <div class="repeat-box">
+          <div class="repeat-row">
+            <select id="editRepeat" class="td-select">
+              <option value="none">Nicht wiederholen</option>
+              <option value="daily">Täglich</option>
+              <option value="everydays">Alle … Tage</option>
+              <option value="everyweeks">Alle … Wochen</option>
+              <option value="weekly">Wöchentlich</option>
+              <option value="monthly">Monatlich</option>
+            </select>
+            <span id="repeatWrap" class="repeat-n" style="display:none" title="Klicken, um die Wiederholung zu ändern">Alle
+              <input id="repeatN" type="number" min="1" max="90" value="1" title="Intervall">
+              <span id="repeatUnit">Tage</span>
+            </span>
+          </div>
+          <div id="repeatWeekdays" class="repeat-weekdays" style="display:none">
+            <button type="button" class="repeat-day" data-dow="1" title="Montag">Mo</button>
+            <button type="button" class="repeat-day" data-dow="2" title="Dienstag">Di</button>
+            <button type="button" class="repeat-day" data-dow="3" title="Mittwoch">Mi</button>
+            <button type="button" class="repeat-day" data-dow="4" title="Donnerstag">Do</button>
+            <button type="button" class="repeat-day" data-dow="5" title="Freitag">Fr</button>
+            <button type="button" class="repeat-day" data-dow="6" title="Samstag">Sa</button>
+            <button type="button" class="repeat-day" data-dow="0" title="Sonntag">So</button>
+          </div>
+        </div>
       </div>
       <div class="td-meta-row">
         <span class="td-meta-label">Etiketten</span>

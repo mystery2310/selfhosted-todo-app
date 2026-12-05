@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.5";
+window.APP_VERSION = "v0.9.6";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -30,6 +30,88 @@ function humanDueBase(iso) {
   return d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + (sameYear ? "" : " " + d.getFullYear());
 }
 const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+// ---------- Wiederkehrende Aufgaben (Repeat) ----------
+// repeat = { every: "daily"|"weekly"|"monthly", n: 1, weekdays?: [0..6] }
+const REPEAT_UNIT = { daily: "Tag", weekly: "Woche", monthly: "Monat" };
+function repeatLabel(rep) {
+  if (!rep) return "";
+  const n = rep.n || 1;
+  const unit = REPEAT_UNIT[rep.every] || "Tag";
+  let s;
+  if (n <= 1) s = { daily: "Täglich", weekly: "Wöchentlich", monthly: "Monatlich" }[rep.every];
+  else s = "Alle " + n + " " + (unit === "Tag" ? "Tage" : unit + "n");
+  if (rep.every === "weekly" && rep.weekdays && rep.weekdays.length) {
+    const names = rep.weekdays.slice().sort((a, b) => a - b).map(d => FULL_DAYS[d].slice(0, 2) + ".");
+    s += " – " + names.join(", ");
+  }
+  return s;
+}
+// Naechste Faelligkeit nach einer erledigten Wiederholung (aus dem alten Datum)
+function nextDueDate(oldDueIso, rep) {
+  if (!rep) return null;
+  const base = parseISO(oldDueIso || todayStr());
+  const n = Math.max(1, rep.n || 1);
+  let d;
+  if (rep.every === "daily") d = addDays(base, n);
+  else if (rep.every === "weekly") {
+    d = addDays(base, 7 * n);
+    if (rep.weekdays && rep.weekdays.length) {
+      let tries = 0; // naechster passender Wochentag, streng nach dem alten Datum
+      // weekdays enthaelt JS-Indizes wie getDay() (So=0, Mo=1, …)
+      while (!rep.weekdays.includes(d.getDay()) && tries < 40) { d = addDays(d, 1); tries++; }
+    }
+  } else {
+    // monatlich: gleicher Tag im n-ten Monat (31.1. + 1 Monat => letzter Feb-Tag o.ae.)
+    d = new Date(base.getFullYear(), base.getMonth() + n, base.getDate());
+    if (d.getDate() !== base.getDate()) d = new Date(base.getFullYear(), base.getMonth() + n + 1, 0);
+  }
+  return fmtLocal(d);
+}
+// Einmalig beim App-Start: ueberfaellige Wiederholer "nachziehen" (wie Todoist)
+function advanceRecurringTasks() {
+  const today = todayStr();
+  let changed = false;
+  state.tasks.forEach(t => {
+    if (!t.repeat || !t.due || t.done || t.due >= today) return;
+    let guard = 0;
+    while (t.repeat && t.due < today && guard++ < 366) {
+      const nd = nextDueDate(t.due, t.repeat);
+      // Nur nachziehen, wenn das naechste Datum noch in der Vergangenheit liegt;
+      // liegt es schon auf heute/zukuenftig, ist die Wiederholung erfuellt.
+      if (nd && nd < today) t.due = nd; else break;
+    }
+    if (t.due >= today) changed = true;
+  });
+  if (changed) save();
+}
+// Abhaken: normale Aufgabe => done; wiederholende => naechste Instanz entsteht
+function toggleTask(task) {
+  if (!task.done) {
+    if (task.repeat) {
+      const nd = nextDueDate(task.due, task.repeat);
+      const copy = JSON.parse(JSON.stringify(task));
+      copy.id = uid();
+      copy.due = nd || task.due;
+      copy.done = false;
+      copy.order = (task.order ?? 0) - 0.5; // direkt vor die alte Aufgabe
+      copy.subtasks = [];
+      copy.comments = [];
+      task.done = true;
+      state.tasks.push(copy);
+      showToast("Wiederholung: nächste Instanz erzeugt ✓", () => {
+        state.tasks = state.tasks.filter(x => x.id !== copy.id);
+        task.done = false;
+        save(); render();
+      }, 6000);
+    } else {
+      task.done = true;
+    }
+  } else {
+    task.done = false;
+  }
+  save(); render();
+}
 const FULL_DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni",
   "Juli", "August", "September", "Oktober", "November", "Dezember"];
@@ -76,6 +158,10 @@ state.sortDir = state.sortDir || 1; // 1 = aufsteigend, -1 = absteigend
 state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
 state.doneCols = state.doneCols || {};
 state.labelFilter = state.labelFilter || "all";
+state.selection = state.selection || {}; // Bulk-Editing: markierte Task-IDs
+
+// Wiederholer: überfällige Instanzen beim Start auf das nächste Datum ziehen
+if (state.tasks) advanceRecurringTasks();
 
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
@@ -106,6 +192,31 @@ function parseQuickAdd(raw) {
   taskTime = null;
   let title = " " + raw + " ";
   let due = null, priority = null, listId = null;
+  let repeat = null;
+
+  // Wiederholung (Todoist-aehnliche Tokens):
+  // "täglich" / "wöchentlich" / "monatlich" / "alle 3 wochen" / "jeden montag"
+  const REP_DAYS = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6,
+    sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+  let rm;
+  // Achtung: (?:en|e)?-Gruppen mit \b dahinter matchen z.B. "monate" nicht;
+  // deshalb hier die vollen Wortformen einzeln enumerieren.
+  // Wortformen voll staendig enumerieren: (?:e|en|es)? deckt tag/tage/tagen ab;
+  // "monate" braucht (?:e|en)?, da \b sonst zwischen t und e nicht greift.
+  if ((rm = title.match(/(?:^|\s)(?:alle\s+)?(\d+)\s*(tag(?:e|en|es)?|woche(?:n)?|monat(?:e|en)?)\b/i))) {
+    const n = parseInt(rm[1], 10);
+    const unit = /tag/i.test(rm[2]) ? "daily" : /woche/i.test(rm[2]) ? "weekly" : "monthly";
+    repeat = { every: unit, n: Math.max(1, n) };
+    title = title.replace(rm[0], " ");
+  } else if ((rm = title.match(/\s(?:jeden?|jedes)\s+(sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i))) {
+    repeat = { every: "weekly", n: 1, weekdays: [REP_DAYS[rm[1].toLowerCase()]] };
+    title = title.replace(rm[0], " ");
+  } else if ((rm = title.match(/\s(jährlich|monatlich|wöchentlich|woechentlich|täglich|taeglich)\b/i))) {
+    const k = rm[1].toLowerCase();
+    const unit = /jährlich|monatlich/.test(k) ? "monthly" : /wöchentlich|woechentlich/.test(k) ? "weekly" : "daily";
+    repeat = { every: unit, n: 1 };
+    title = title.replace(rm[0], " ");
+  }
 
   // Priorität: !1 / !2 / !3 oder *1 / *2 / *3
   title = title.replace(/\s[!*](\d)\b/g, (m, p) => {
@@ -174,7 +285,8 @@ function parseQuickAdd(raw) {
     taskTime = timeStr;
   }
 
-  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, time: taskTime, labels: window._quickLabels || [], hints };
+  if (repeat) hints.push({ type: "repeat", label: "🔁 " + repeatLabel(repeat) });
+  return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, time: taskTime, labels: window._quickLabels || [], repeat, hints };
 }
 
 function visibleTasks() {
@@ -221,6 +333,14 @@ function visibleTasks() {
 
 function render() {
   const listMode = state.mode === "list";
+  // Bulk-Aktionsleiste nur im Listen-Modus und wenn etwas markiert ist
+  const selCount = selectedTasks().length;
+  const bulkBar = $("#bulkBar");
+  if (bulkBar) {
+    const show = listMode && selCount > 0;
+    bulkBar.style.display = show ? "flex" : "none";
+    if (show) $("#bulkCount").textContent = selCount + " ausgewählt";
+  }
   const boardMode = state.mode === "board";
   $("#listToolbar").style.display = listMode ? "flex" : "none";
   $("#calBar").style.display = (listMode || boardMode) ? "none" : "flex";
@@ -235,6 +355,18 @@ function render() {
   if (listMode) renderListBody();
   else if (boardMode) renderBoard();
   else renderCalendar();
+}
+
+// ---------- Bulk-Editing-Helfer (werden von events.js genutzt) ----------
+function selectedTaskIds() {
+  return Object.keys(state.selection || {}).filter(id => state.selection[id]);
+}
+function selectedTasks() {
+  return state.tasks.filter(t => state.selection && state.selection[t.id]);
+}
+function clearSelection() {
+  state.selection = {};
+  save(); render();
 }
 
 function setVersion() {
@@ -339,7 +471,7 @@ function renderBoard() {
       e.preventDefault(); colEl.classList.remove("drag-over");
       const t = state.tasks.find(x => x.id === dragId);
       if (!t) return;
-      if (col.key === "done") t.done = true;
+      if (col.key === "done") { if (t.done) t.done = false; else toggleTask(t); return; }
       else if (col.key === "todo") t.done = false;
       else if (col.key === "today") { t.done = false; t.due = todayStr(); }
       else if (col.key === "overdue") { t.done = false; t.due = fmtLocal(addDays(new Date(), -1)); }
@@ -355,7 +487,17 @@ function boardCard(task) {
   el.draggable = true;
   el.title = "Ziehen zum Verschieben · Doppelklick: bearbeiten";
   const title = document.createElement("div");
-  title.className = "board-card-title"; title.textContent = task.title;
+  title.className = "board-card-title";
+  if (task.repeat) {
+    const rb = document.createElement("span");
+    rb.className = "repeat-badge";
+    rb.textContent = "\uD83D\uDD01";
+    rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
+    title.append(rb, " ");
+  }
+  const btt = document.createElement("span");
+  btt.textContent = task.title;
+  title.appendChild(btt);
   el.appendChild(title);
   const meta = document.createElement("div");
   meta.className = "board-card-meta";
@@ -570,10 +712,20 @@ function demCard(task) {
   check.type = "button";
   check.className = "dem-check";
   check.title = task.done ? "Wieder öffnen" : "Erledigt";
-  check.onclick = e => { e.stopPropagation(); task.done = !task.done; save(); render(); };
+  check.onclick = e => { e.stopPropagation(); toggleTask(task); };
   const title = document.createElement("div");
   title.className = "dem-title";
-  title.textContent = task.title;
+  if (task.repeat) {
+    const rb = document.createElement("span");
+    rb.className = "repeat-badge";
+    rb.textContent = "\uD83D\uDD01";
+    rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
+    title.append(rb, " ");
+  }
+  const tt = document.createElement("span");
+  tt.className = "dem-title-text";
+  tt.textContent = task.title;
+  title.append(tt);
   top.append(check, title);
   el.appendChild(top);
 
@@ -736,9 +888,19 @@ function calChip(task) {
   // Kreis-Checkbox wie in Todoist (Klick toggelt, ohne Drag auszulösen)
   const check = document.createElement("span");
   check.className = "chip-check";
-  check.addEventListener("click", e => { e.stopPropagation(); task.done = !task.done; save(); render(); });
+  check.addEventListener("click", e => { e.stopPropagation(); toggleTask(task); });
   const title = document.createElement("span");
-  title.className = "chip-title"; title.textContent = task.title;
+  title.className = "chip-title";
+  if (task.repeat) {
+    const rb = document.createElement("span");
+    rb.className = "repeat-badge";
+    rb.textContent = "\uD83D\uDD01";
+    rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
+    title.append(rb, " ");
+  }
+  const ct = document.createElement("span");
+  ct.textContent = task.title;
+  title.appendChild(ct);
   el.append(check, title);
 
   // Klick auf den Chip = Bearbeiten (einheitlich wie im Rest der App)
@@ -993,19 +1155,35 @@ function addSlotGrip(slot, key) {
 function taskEl(task) {
   const el = document.createElement("div");
   el.className = "task" + (task.done ? " done" : "") +
-    (task.priority === 2 ? " p2" : task.priority === 1 ? " p1" : "");
+    (task.priority === 2 ? " p2" : task.priority === 1 ? " p1" : "") +
+    (state.selection[task.id] ? " selected" : "");
   el.draggable = true;
   el.dataset.id = task.id;
 
   const check = document.createElement("button");
   check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
-  check.onclick = e => { e.stopPropagation(); task.done = !task.done; save(); render(); };
+  check.onclick = e => { e.stopPropagation(); toggleTask(task); };
+  // Bulk-Auswahl: Strg/Cmd-Klick auf die Zeile wählt ab (ohne Bearbeiten zu öffnen)
+  el.addEventListener("click", e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+      e.preventDefault();
+      state.selection[task.id] = !state.selection[task.id];
+      save(); render();
+    }
+  });
 
   // Body: Titel + Beschreibung (je eine Zeile, mit Ellipsis abgeschnitten)
   const body = document.createElement("div");
   body.className = "task-body";
   const title = document.createElement("div");
   title.className = "task-title"; title.textContent = task.title; title.title = task.title;
+  if (task.repeat) {
+    const rb = document.createElement("span");
+    rb.className = "repeat-badge";
+    rb.textContent = "\uD83D\uDD01";
+    rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
+    title.prepend(rb, " ");
+  }
   body.appendChild(title);
   // Unteraufgaben-Zähler (kleine Zeile unter dem Titel, wie Todoist)
   const subs = task.subtasks || [];

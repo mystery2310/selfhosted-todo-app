@@ -59,6 +59,7 @@ $("#addForm").addEventListener("submit", e => {
     time: parsed.time || null,
     priority: parsed.priority !== null ? parsed.priority : prioFromField,
     labels: parsed.labels || [],
+    repeat: parsed.repeat || null,
     subtasks: [],
     done: false,
     order: maxOrder + 1,
@@ -78,6 +79,60 @@ $("#rescheduleAllBtn").onclick = async () => {
   save(); render();
 };
 
+// ---------- Bulk-Editing: Aktionsleiste für markierte Aufgaben ----------
+// Auswahl per Strg/Cmd-Klick auf eine Task-Zeile (siehe taskEl in app.js)
+$("#bulkClear").onclick = () => { clearSelection(); };
+
+$("#bulkDone").onclick = () => {
+  const tasks = selectedTasks().filter(t => !t.done);
+  if (!tasks.length) return;
+  tasks.forEach(t => { if (t.repeat) toggleTask(t); else t.done = true; });
+  clearSelection();
+  showToast(tasks.length + " Aufgabe(n) erledigt", () => {
+    tasks.forEach(t => { const x = state.tasks.find(y => y.id === t.id); if (x) x.done = false; });
+    save(); render();
+  });
+};
+
+$("#bulkDue").onchange = e => {
+  const v = e.target.value;
+  if (v === "") return;
+  const tasks = selectedTasks();
+  tasks.forEach(t => {
+    if (v === "clear") t.due = null;
+    else t.due = fmtLocal(addDays(new Date(), parseInt(v, 10)));
+  });
+  e.target.value = "";
+  save(); render();
+  showToast(tasks.length + " Aufgabe(n): Datum gesetzt", () => {
+    tasks.forEach(t => { const x = state.tasks.find(y => y.id === t.id); if (x) x.due = null; });
+    save(); render();
+  });
+};
+
+$("#bulkPrio").onchange = e => {
+  const v = e.target.value;
+  if (v === "") return;
+  const tasks = selectedTasks();
+  tasks.forEach(t => { t.priority = parseInt(v, 10) || 0; });
+  e.target.value = "";
+  save(); render();
+};
+
+$("#bulkDelete").onclick = async () => {
+  const tasks = selectedTasks();
+  if (!tasks.length) return;
+  if (!await askConfirm(tasks.length + " Aufgabe(n) löschen?", "Das lässt sich nur über den Toast rückgängig machen.", "Löschen")) return;
+  const snapshot = JSON.parse(JSON.stringify(tasks));
+  const ids = new Set(tasks.map(t => t.id));
+  state.tasks = state.tasks.filter(t => !ids.has(t.id));
+  clearSelection();
+  showToast(snapshot.length + " Aufgabe(n) gelöscht", () => {
+    snapshot.forEach(t => state.tasks.push(t));
+    save(); render();
+  });
+};
+
 // ---------- Task-Details (Todoist-Optik, Änderungen werden sofort gespeichert) ----------
 function openEdit(id) {
   const task = state.tasks.find(t => t.id === id);
@@ -89,6 +144,7 @@ function openEdit(id) {
   $("#editDesc").value = task.desc || "";
   $("#editDue").value = task.due || "";
   $("#editPriority").value = String(task.priority);
+  renderRepeatUI(task.repeat);
   const sel = $("#editList");
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}" ${task.listId === l.id ? "selected" : ""}>${l.name}</option>`).join("");
@@ -163,6 +219,77 @@ $("#editPriority").addEventListener("change", e => {
   if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.priority = parseInt(e.target.value, 10); save(); render();
+});
+
+// ---------- Wiederholung im Aufgaben-Dialog ----------
+// Auswahl: Nie / Täglich / Alle n Tage / Wöchentlich (+ Wochentage) / Alle n Wochen / Monatlich
+function renderRepeatUI(rep) {
+  const sel = $("#editRepeat");
+  if (!sel) return;
+  const row = sel.closest(".repeat-row");
+  let val = "none", n = 1;
+  if (rep) {
+    n = rep.n || 1;
+    if (rep.every === "daily") val = n > 1 ? "everydays" : "daily";
+    else if (rep.every === "weekly") {
+      // Wochentage haben Vorrang vor "Alle n Wochen"
+      const days = (rep.weekdays && rep.weekdays.length) ? rep.weekdays : null;
+      val = days ? "weekly" : (n > 1 ? "everyweeks" : "weekly");
+    } else val = "monthly";
+  }
+  if (sel.value !== val) sel.value = val;
+  // Styleschaltflaeche (aus styleSelect) auf den neuen Wert spiegeln
+  if (typeof sel._syncStyled === "function") sel._syncStyled();
+  const nWrap = $("#repeatWrap");
+  $("#repeatN").value = n;
+  $("#repeatUnit").textContent = val === "everyweeks" ? "Wochen" : "Tage";
+  // "Alle n Tage/Wochen" => Dropdown bleibt sichtbar (damit die Option weiter wechselbar ist)
+  const showN = (val === "everydays" || val === "everyweeks");
+  nWrap.style.display = showN ? "" : "none";
+  sel.style.display = "";
+  row.style.display = "";
+  // Wochentags-Auswahl nur bei "Wöchentlich"; data-dow = JS-Index (getDay(): So=0, Mo=1, …)
+  const wkWrap = $("#repeatWeekdays");
+  wkWrap.style.display = val === "weekly" ? "" : "none";
+  const wd = (rep && rep.weekdays) || [];
+  wkWrap.querySelectorAll(".repeat-day").forEach(b => {
+    b.classList.toggle("on", wd.includes(parseInt(b.dataset.dow, 10)));
+  });
+}
+
+function currentRepeat() {
+  const sel = $("#editRepeat");
+  const v = sel.value;
+  if (v === "none") return null;
+  const n = Math.max(1, parseInt($("#repeatN").value, 10) || 1);
+  if (v === "daily") return { every: "daily", n: 1 };
+  if (v === "everydays") return { every: "daily", n };
+  if (v === "everyweeks") return { every: "weekly", n };
+  if (v === "monthly") return { every: "monthly", n: 1 };
+  // weekly: markierte Wochentage (vorher) oder n-Wochen-Rhythmus
+  const days = [...$("#repeatWeekdays").querySelectorAll(".repeat-day.on")].map(b => parseInt(b.dataset.dow, 10));
+  if (days.length) return { every: "weekly", n: 1, weekdays: days };
+  return { every: "weekly", n };
+}
+$("#editRepeat").addEventListener("change", () => {
+  renderRepeatUI(currentRepeat());
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
+  const t = openTask(); if (!t) return;
+  t.repeat = currentRepeat(); save(); render();
+});
+$("#repeatN").addEventListener("change", () => {
+  if (editingId === null) return; // neuer Task ohne Titel: ignorieren
+  const t = openTask(); if (!t) return;
+  t.repeat = currentRepeat(); save(); render();
+});
+
+$("#repeatWeekdays").addEventListener("click", e => {
+  const b = e.target.closest(".repeat-day");
+  if (!b) return;
+  b.classList.toggle("on");
+  if (editingId === null) return;
+  const t = openTask(); if (!t) return;
+  t.repeat = currentRepeat(); save(); render();
 });
 $("#editList").addEventListener("change", e => {
   if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
@@ -364,6 +491,7 @@ function openNewTaskDialog(dueIso) {
   $("#editDesc").value = "";
   $("#editDue").value = dueIso || "";
   $("#editPriority").value = "0";
+  renderRepeatUI(null);
   const sel = $("#editList");
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
@@ -938,7 +1066,8 @@ function styleSelect(sel) {
     if (pop.style.display === "block") close(); else open();
   });
   sel.addEventListener("change", sync);
-  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
+  // Value-Aenderungen aus JS (z. B. renderRepeatUI) in die Styleschaltflaeche spiegeln
+  sel._syncStyled = sync;
   sync();
 }
 function initStyledSelects() {
