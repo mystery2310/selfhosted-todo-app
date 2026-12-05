@@ -269,6 +269,8 @@ function renderCalendar() {
     title = MONTH_NAMES[anchor.getMonth()] + " " + anchor.getFullYear();
   }
   $("#viewTitle").childNodes[0].textContent = title;
+  const sub = $("#viewSub");
+  if (sub) sub.textContent = "";
   $("#calWeekBtn").classList.toggle("active", state.calView === "week");
   $("#calMonthBtn").classList.toggle("active", state.calView === "month");
   $("#calAgendaBtn").classList.toggle("active", state.calView === "agenda");
