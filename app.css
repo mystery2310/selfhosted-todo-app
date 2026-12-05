@@ -461,8 +461,10 @@
   /* ---------- Todoist-artige Task-Details (#editDialog) ---------- */
   #editDialog {
     width: min(980px, 96vw); padding: 0; overflow: hidden;
-    display: flex; flex-direction: column; max-height: 92vh;
+    max-height: 92vh;
   }
+  #editDialog[open] { display: flex; flex-direction: column; }
+  #editDialog:not([open]) { display: none; }
   .td-head {
     display: flex; align-items: center; gap: 8px; padding: 14px 18px 10px;
   }

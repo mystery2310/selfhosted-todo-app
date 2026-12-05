@@ -142,6 +142,8 @@ $("#tdMore").onclick = () => {
 };
 $("#editDialog").addEventListener("click", e => {
   if (!e.target.closest("#tdMore") && !e.target.closest("#tdMenu")) $("#tdMenu").style.display = "none";
+  // Klick auf den Dialog-Rand/Backdrop schließt (wie Todoist)
+  if (e.target === $("#editDialog")) $("#editDialog").close();
 });
 $("#tdDelete").onclick = () => {
   const task = openTask(); if (!task) return;
