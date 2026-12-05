@@ -176,15 +176,9 @@
   #calWrap { flex: 1; overflow: hidden; padding: 14px 28px 20px; display: flex; gap: 14px; min-height: 0; }
   .cal-main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; }
 
-  /* "Ohne Datum"-Panel rechts wie bei Todoist */
-  .nodate-panel {
-    width: 250px; flex-shrink: 0; background: var(--panel); border: 1px solid var(--border);
-    border-radius: var(--radius); padding: 12px; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 6px; align-content: start;
-  }
-  .nodate-panel.drag-over { border-color: var(--accent); background: var(--accent-soft); }
-  .nodate-panel h3 { font-size: 12px; color: var(--text); font-weight: 700; }
-  .nodate-panel .hint { font-size: 11px; color: var(--text-dim); margin-top: -4px; margin-bottom: 4px; }
+  /* "Ohne Datum"-Spalte: gleiche Optik & Verhalten wie die übrigen Spalten */
+  .dem-col.drag-over, .cal-col.drag-over { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 10px; }
+  .nodate-col .hint { font-size: 12px; color: var(--text-dim); padding: 4px 2px; }
 
   /* Todoist-style: durchgängiges Raster statt Einzelkarten */
   .week-grid {
@@ -424,11 +418,12 @@
 
   /* ---------- Demnaechst-Ansicht: Spalten pro Tag (Todoist-Optik) ---------- */
   #taskList.upcoming-cols {
-    display: flex; gap: 14px; align-items: flex-start;
-    overflow-x: auto; padding-bottom: 60px;
+    display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap;
+    padding-bottom: 60px;
   }
   .dem-col {
-    width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px;
+    flex: 1 1 240px; min-width: 210px; max-width: 340px;
+    display: flex; flex-direction: column; gap: 8px;
   }
   .dem-head { display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 4px; }
   .dem-head-label { font-size: 14px; font-weight: 700; }
@@ -468,10 +463,11 @@
 
   /* ---------- Kalender: Spalten-Layout wie Demnächst ---------- */
   .cal-cols {
-    display: flex; gap: 14px; align-items: flex-start;
-    overflow-x: auto; padding-bottom: 60px;
+    display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap;
+    padding-bottom: 60px;
   }
   .cal-col {
-    width: 280px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px;
+    flex: 1 1 240px; min-width: 210px; max-width: 340px;
+    display: flex; flex-direction: column; gap: 8px;
   }
   .cal-col.today-col .dem-head-label { color: var(--accent); }

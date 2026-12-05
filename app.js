@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.8.3";
+window.APP_VERSION = "v0.8.4";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -376,9 +376,17 @@ function renderListBody() {
     // Überfällig-Spalte zuerst, wenn es überfällige gibt
     const sorted = keys.filter(k => k < today);
     const rest = keys.filter(k => k >= today);
+    wrap.innerHTML = ""; // ggf. Empty-Meldung zurücksetzen
+    // "Ohne Datum"-Spalte: gleiche Optik & Verhalten, wenn per Kalender-Toolbar aktiviert
+    if (state.noDateOpen) {
+      const undated = state.tasks.filter(t => !t.done && !t.due);
+      const nodateCol = buildNoDateColumn(undated);
+      nodateCol.classList.replace("cal-col", "dem-col");
+      wrap.insertBefore(nodateCol, wrap.firstChild);
+    }
     sorted.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], true)));
     rest.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], false)));
-    if (!keys.length) {
+    if (!wrap.children.length) {
       wrap.innerHTML = `<div class="empty">${emptyMessages.upcoming}</div>`;
     }
     return;
@@ -424,6 +432,15 @@ function demColumn(iso, tasks, isOverdue) {
   add.textContent = "＋ Aufgabe hinzufügen";
   add.onclick = () => { $("#newDue").value = iso; $("#newTitle").focus(); };
   col.append(body, add);
+
+  // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
+  col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+  col.addEventListener("drop", e => {
+    e.preventDefault(); col.classList.remove("drag-over");
+    const t = state.tasks.find(x => x.id === dragId);
+    if (t && dragId) { t.due = iso; save(); render(); }
+  });
   return col;
 }
 
@@ -519,41 +536,67 @@ function renderCalendar() {
   wrap.innerHTML = "";
   const main = document.createElement("div");
   main.className = "cal-main";
-  if (state.calView === "week") main.appendChild(buildWeekView());
-  else if (state.calView === "month") main.appendChild(buildMonthView());
-  else main.appendChild(buildAgendaView());
+  const undated = calTasks().filter(t => !t.due);
+  let viewEl;
+  if (state.calView === "week") viewEl = buildWeekView();
+  else if (state.calView === "month") viewEl = buildMonthView();
+  else viewEl = buildAgendaView();
+  // "Ohne Datum"-Spalte (gleiche Optik & Verhalten wie übrige Spalten), vorangestellt
+  if (state.noDateOpen && state.calView !== "month") {
+    viewEl.insertBefore(buildNoDateColumn(undated), viewEl.firstChild);
+  }
+  main.appendChild(viewEl);
   wrap.appendChild(main);
 
-  // "Ohne Datum"-Panel rechts (analog Todoist), per Toolbar-Button schaltbar
-  const undated = calTasks().filter(t => !t.due);
   const noDateBtn = $("#noDateBtn");
   noDateBtn.textContent = "Ohne Datum" + (undated.length ? " (" + undated.length + ")" : "");
   noDateBtn.classList.toggle("active", !!state.noDateOpen);
-  if (state.noDateOpen) {
-    const panel = document.createElement("div");
-    panel.className = "nodate-panel";
-    const h = document.createElement("h3");
-    h.textContent = "Ohne Datum";
+}
+
+// "Ohne Datum" als normale Spalte: Karten, Drag & Drop (Datum entfernen), + Aufgabe
+function buildNoDateColumn(undated) {
+  const col = document.createElement("div");
+  col.className = "cal-col nodate-col";
+
+  const head = document.createElement("div");
+  head.className = "dem-head";
+  const labelEl = document.createElement("span");
+  labelEl.className = "dem-head-label";
+  labelEl.textContent = "Ohne Datum";
+  const count = document.createElement("span");
+  count.className = "dem-count";
+  count.textContent = undated.length;
+  head.append(labelEl, count);
+  col.appendChild(head);
+
+  const body = document.createElement("div");
+  body.className = "dem-body";
+  if (undated.length) {
+    undated.forEach(t => body.appendChild(demCard(t)));
+  } else {
     const hint = document.createElement("div");
     hint.className = "hint";
-    hint.textContent = "Auf einen Tag ziehen, um ein Datum zuzuweisen.";
-    panel.append(h, hint);
-    undated.forEach(t => panel.appendChild(calChip(t)));
-    if (!undated.length) {
-      const e2 = document.createElement("div");
-      e2.className = "hint";
-      e2.textContent = "Keine Aufgaben ohne Datum.";
-      panel.appendChild(e2);
-    }
-    panel.addEventListener("dragover", e => { e.preventDefault(); panel.classList.add("drag-over"); });
-    panel.addEventListener("dragleave", () => panel.classList.remove("drag-over"));
-    panel.addEventListener("drop", e => {
-      e.preventDefault(); panel.classList.remove("drag-over");
-      const t = state.tasks.find(x => x.id === dragId);
-      if (t && dragId) { t.due = null; save(); render(); }
-    });
-    wrap.appendChild(panel);
+    hint.textContent = "Keine Aufgaben ohne Datum.";
+    body.appendChild(hint);
   }
+  col.appendChild(body);
+
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dem-add";
+  add.textContent = "＋ Aufgabe hinzufügen";
+  add.onclick = () => { $("#newDue").value = ""; $("#newTitle").focus(); };
+  col.appendChild(add);
+
+  // Drop => Datum entfernen
+  col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+  col.addEventListener("drop", e => {
+    e.preventDefault(); col.classList.remove("drag-over");
+    const t = state.tasks.find(x => x.id === dragId);
+    if (t && dragId) { t.due = null; save(); render(); }
+  });
+  return col;
 }
 
 // Aufgaben für den Kalender (Suche wirkt auch hier; erledigte bleiben sichtbar)
@@ -676,6 +719,15 @@ function calColumn(label, tasks, isOverdue, isToday, iso) {
   add.textContent = "＋ Aufgabe hinzufügen";
   add.onclick = () => { $("#newDue").value = iso || (isToday ? todayStr() : ""); $("#newTitle").focus(); };
   col.appendChild(add);
+
+  // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
+  col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
+  col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+  col.addEventListener("drop", e => {
+    e.preventDefault(); col.classList.remove("drag-over");
+    const t = state.tasks.find(x => x.id === dragId);
+    if (t && dragId && iso) { t.due = iso; save(); render(); }
+  });
 
   return col;
 }
