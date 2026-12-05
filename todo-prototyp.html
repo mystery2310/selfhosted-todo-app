@@ -54,9 +54,9 @@
   </header>
 
   <div class="toolbar" id="listToolbar">
+    <button class="chip" data-filter="all">Alle</button>
     <button class="chip active" data-filter="open">Offen</button>
     <button class="chip" data-filter="done">Erledigt</button>
-    <button class="chip" data-filter="all">Alle</button>
     <span class="tb-sep"></span>
     <select id="prioFilter" class="mini-select" title="Nach Priorität filtern">
       <option value="all">Alle Prio</option>
@@ -67,7 +67,6 @@
     <select id="labelFilter" class="mini-select" title="Nach Label filtern">
       <option value="all">Alle Labels</option>
     </select>
-    <button class="chip" id="newLabelBtn" title="Neues Label anlegen">＋ Label</button>
     <select id="sortSelect" class="mini-select" title="Sortierung">
       <option value="manual">Manuell</option>
       <option value="due">Fälligkeit</option>
@@ -213,7 +212,7 @@
   </div>
   <label>Symbol</label>
   <div id="symbolPicker" class="color-picker small">
-    <button type="button" class="color-swatch symbol-swatch" data-symbol="" title="Kein Symbol"></button>
+    <button type="button" class="color-swatch symbol-swatch symbol-dot" data-symbol="" title="Punkt">●</button>
     <button type="button" class="color-swatch symbol-swatch" data-symbol="#" title="Raute">#</button>
     <button type="button" class="color-swatch symbol-swatch" data-symbol="✓" title="Haken">✓</button>
     <button type="button" class="color-swatch symbol-swatch" data-symbol="★" title="Stern">★</button>

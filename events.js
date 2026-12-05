@@ -321,6 +321,9 @@ $("#dueQuick").addEventListener("click", e => {
 let editingListId = null;
 
 function openListDialog(id) {
+  // Sicherheits-Reset: hängengebliebenen ⋯-Menue-State zuruecksetzen,
+  // damit der Dialog immer oeffnet (auch nach vorheriger Bearbeitung)
+  try { closeProjMenu(); } catch (e) {}
   editingListId = id || null;
   const p = editingListId && state.lists.find(x => x.id === editingListId);
   $("#listDialogTitle").textContent = p ? "Projekt bearbeiten" : "Neues Projekt";
@@ -351,14 +354,15 @@ function openListDialog(id) {
 }
 
 $("#newListBtn").onclick = () => openListDialog(null);
-// „＋ Aufgabe hinzufügen" (Sidebar, wie Todoist): leerer Bearbeitungsdialog
-$("#newTaskBtn").onclick = () => {
+// „＋ Aufgabe hinzufügen" (Sidebar, wie Todoist): leerer Bearbeitungsdialog.
+// Wiederverwendbar, z. B. mit vorbelegtem Datum aus Spalten-Ansichten.
+function openNewTaskDialog(dueIso) {
   editingId = null;
   $("#tdCheck").classList.remove("done");
   $("#tdProj").textContent = "Neue Aufgabe";
   $("#editTitle").value = "";
   $("#editDesc").value = "";
-  $("#editDue").value = "";
+  $("#editDue").value = dueIso || "";
   $("#editPriority").value = "0";
   const sel = $("#editList");
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
@@ -370,7 +374,8 @@ $("#newTaskBtn").onclick = () => {
   $("#tdMenu").style.display = "none";
   $("#editDialog").showModal();
   $("#editTitle").focus();
-};
+}
+$("#newTaskBtn").onclick = () => openNewTaskDialog(null);
 $("#colorPicker").addEventListener("click", e => {
   const s = e.target.closest(".color-swatch");
   if (!s) return;
@@ -397,9 +402,23 @@ $("#listSave").onclick = () => {
     state.lists.push({ id: uid(), name, color, symbol });
   }
   editingListId = null;
-  save(); $("#listDialog").close(); render();
+  save(); closeListDialog(); render();
 };
-$("#listCancel").onclick = () => $("#listDialog").close();
+$("#listCancel").onclick = () => closeListDialog();
+
+function closeListDialog() {
+  editingListId = null;
+  const dlg = $("#listDialog");
+  if (dlg.open) dlg.close();
+  // Backdrop-Klick schliesst (wie im Task-Dialog)
+  dlg.onclick = e => { if (e.target === dlg) closeListDialog(); };
+}
+
+// Backdrop-Klick + Esc schliessen den Projekt-Dialog (wie #editDialog)
+$("#listDialog").addEventListener("click", e => {
+  if (e.target === $("#listDialog")) closeListDialog();
+});
+$("#listDialog").addEventListener("cancel", () => closeListDialog());
 
 // ---------- Nav / filter / search ----------
 document.querySelectorAll("[data-view]").forEach(b => {
@@ -452,9 +471,13 @@ function hideToast() { $("#toast")?.classList.remove("show"); }
 
 // ---------- ⋯-Menü für Aufgaben & Projekte (Todoist-Stil: Gruppen, Icons, Trenner) ----------
 let projMenuEl = null;
+let projMenuCloser = null; // Referenz auf den tatsaechlichen document-Listener
 function closeProjMenu() {
   if (projMenuEl) { projMenuEl.remove(); projMenuEl = null; }
-  document.removeEventListener("pointerdown", closeProjMenu, true);
+  if (projMenuCloser) {
+    document.removeEventListener("pointerdown", projMenuCloser, true);
+    projMenuCloser = null;
+  }
 }
 function openProjMenu(anchor, id, kind) {
   closeProjMenu();
@@ -481,6 +504,29 @@ function openProjMenu(anchor, id, kind) {
       b.appendChild(c);
     }
     if (fn) b.onclick = () => { closeProjMenu(); fn(); };
+    parent.appendChild(b);
+    return b;
+  };
+  // Wie addBtn, aber das Menü bleibt offen (fuer Untermenues wie „Projektoptionen“)
+  const addBtnKeepOpen = (parent, icon, label, cls, fn, hint, chev) => {
+    const b = document.createElement("button");
+    if (cls) b.className = cls;
+    const ic = document.createElement("span");
+    ic.className = "pm-ico"; ic.textContent = icon;
+    const tx = document.createElement("span");
+    tx.className = "pm-label"; tx.textContent = label;
+    b.append(ic, tx);
+    if (hint) {
+      const h = document.createElement("span");
+      h.className = "pm-hint"; h.textContent = hint;
+      b.appendChild(h);
+    }
+    if (chev) {
+      const c = document.createElement("span");
+      c.className = "pm-chev"; c.textContent = "›";
+      b.appendChild(c);
+    }
+    if (fn) b.onclick = fn;
     parent.appendChild(b);
     return b;
   };
@@ -547,7 +593,7 @@ function openProjMenu(anchor, id, kind) {
       state.view = id; state.mode = "list"; save(); render();
       $("#newTaskBtn").click();
     });
-    addBtn(main, "✎", "Bearbeiten", "", () => openListDialog(id));
+    addBtn(main, "✎", "Bearbeiten", "", () => { closeProjMenu(); openListDialog(id); });
     addBtn(main, "⧉", "Duplizieren", "", () => {
       if (!l) return;
       const copy = { id: uid(), name: l.name + " (Kopie)", color: l.color, symbol: l.symbol };
@@ -559,7 +605,7 @@ function openProjMenu(anchor, id, kind) {
     const subWrap = document.createElement("div");
     subWrap.className = "pm-sub-wrap";
     subWrap.style.display = "none";
-    const optBtn = addBtn(main, "⚙", "Projektoptionen", "", () => {
+    const optBtn = addBtnKeepOpen(main, "⚙", "Projektoptionen", "", () => {
       const open = subWrap.style.display === "none";
       subWrap.style.display = open ? "block" : "none";
       optBtn.querySelector(".pm-chev").textContent = open ? "⌄" : "›";
@@ -587,9 +633,9 @@ function openProjMenu(anchor, id, kind) {
   m.style.top = top + "px";
   projMenuEl = m;
   // Schließen bei Klick außerhalb
-  setTimeout(() => document.addEventListener("pointerdown", e => {
-    if (!m.contains(e.target)) closeProjMenu();
-  }, true), 0);
+  const closer = e => { if (!m.contains(e.target)) closeProjMenu(); };
+  projMenuCloser = closer;
+  setTimeout(() => document.addEventListener("pointerdown", closer, true), 0);
 }
 
 
@@ -612,12 +658,12 @@ $("#labelFilter")?.addEventListener("change", e => { state.labelFilter = e.targe
 $("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value; save(); render(); });
 
 // ---------- Labels verwalten ----------
-$("#newLabelBtn")?.addEventListener("click", () => {
+function openLabelDialog() {
   $("#newLabelInput").value = "";
   $("#labelAddBtn").textContent = "Hinzufügen";
   $("#labelDialog").showModal();
   $("#newLabelInput").focus();
-});
+}
 $("#labelAddBtn").addEventListener("click", () => {
   const name = $("#newLabelInput").value.trim();
   if (!name) return;
@@ -647,5 +693,97 @@ render = function () {
   _origRender();
 };
 
+// ---------- Eigene Dropdowns im App-Stil ----------
+// Native <select>-Popups werden vom OS gerendert (koennen per CSS nicht gefaerbt)
+// => eigener Wrapper: verstecktes natives Select bleibt Wertetraeger + Events,
+// Sichtbares ist ein App-Button + App-Popup.
+function styleSelect(sel) {
+  if (sel.dataset.styled) return;
+  sel.dataset.styled = "1";
+  sel.classList.add("native-hidden");
+
+  const wrap = document.createElement("div");
+  wrap.className = "sel-wrap";
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "sel-btn";
+  if (sel.classList.contains("mini-select")) btn.classList.add("mini");
+  if (sel.classList.contains("td-select")) btn.classList.add("td");
+  if (sel.title) btn.title = sel.title;
+  const label = document.createElement("span");
+  label.className = "sel-label";
+  const chev = document.createElement("span");
+  chev.className = "sel-chev";
+  chev.textContent = "\u2304";
+  btn.append(label, chev);
+
+  const pop = document.createElement("div");
+  pop.className = "sel-pop";
+  pop.style.display = "none";
+  wrap.append(btn, pop);
+
+  function sync() {
+    const o = sel.options[sel.selectedIndex];
+    label.textContent = o ? o.textContent.trim() : "";
+  }
+  function close() {
+    pop.style.display = "none";
+    chev.classList.remove("open");
+    document.removeEventListener("click", onDocClick, true);
+  }
+  function onDocClick(e) { if (!wrap.contains(e.target)) close(); }
+  function open() {
+    pop.innerHTML = "";
+    Array.from(sel.options).forEach(o => {
+      const item = document.createElement("div");
+      item.className = "sel-item" + (o.selected ? " selected" : "");
+      item.textContent = o.textContent.trim();
+      item.onclick = e => {
+        e.stopPropagation();
+        sel.value = o.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        sync(); close();
+      };
+      pop.appendChild(item);
+    });
+    // Beim Label-Filter: zusaetzlich „＋ Label anlegen“ als eigenen Eintrag
+    if (sel.id === "labelFilter") {
+      const sep = document.createElement("div");
+      sep.className = "sel-sep";
+      pop.appendChild(sep);
+      const item = document.createElement("div");
+      item.className = "sel-item sel-add";
+      item.textContent = "＋ Label anlegen…";
+      item.onclick = e => {
+        e.stopPropagation();
+        close();
+        openLabelDialog();
+      };
+      pop.appendChild(item);
+    }
+    pop.style.display = "block";
+    chev.classList.add("open");
+    // Nach oben oeffnen, wenn unten zu wenig Platz
+    const r = wrap.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom;
+    pop.classList.toggle("up", spaceBelow < 240 && r.top > 120);
+    document.addEventListener("click", onDocClick, true);
+  }
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    if (pop.style.display === "block") close(); else open();
+  });
+  sel.addEventListener("change", sync);
+  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true });
+  sync();
+}
+function initStyledSelects() {
+  document.querySelectorAll("select").forEach(styleSelect);
+}
+
 // ---------- Init ----------
+initStyledSelects();
 render();

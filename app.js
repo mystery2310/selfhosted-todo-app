@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.4";
+window.APP_VERSION = "v0.9.5";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -71,6 +71,7 @@ state.labels = state.labels || [];
 state.sort = state.sort || "manual";
 state.prioFilter = state.prioFilter || "all";
 state.doneOpen = !!state.doneOpen;
+state.doneCols = state.doneCols || {};
 state.labelFilter = state.labelFilter || "all";
 
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -234,11 +235,9 @@ function renderSidebar() {
     const btn = document.createElement("button");
     btn.className = "nav-btn" + (state.mode === "list" && state.view === l.id ? " active" : "");
     const c = open.filter(t => t.listId === l.id).length;
-    // Symbol: Emoji/Zeichen im farbigen Punkt; ohne Symbol klassischer Punkt
-    const sym = l.symbol || "";
-    const mark = sym
-      ? `<span class="proj-symbol" style="color:${l.color || "#64748b"}">${sym}</span>`
-      : `<span class="proj-dot" style="background:${l.color || "#64748b"}"></span>`;
+    // Symbol: immer als Symbol darstellt (Punkt ist das Standard-Symbol)
+    const sym = l.symbol || "●";
+    const mark = `<span class="proj-symbol" style="color:${l.color || "#64748b"}">${sym}</span>`;
     btn.innerHTML = `${mark}<span class="label-text"></span><span class="count">${c || ""}</span><span class="proj-more" title="Mehr">⋯</span>`;
     btn.children[1].textContent = l.name;
     btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
@@ -297,6 +296,21 @@ function renderBoard() {
       e.textContent = "—";
       bodyEl.appendChild(e);
     }
+    colEl.appendChild(bodyEl);
+
+    // ＋ Aufgabe hinzufügen (pro Board-Spalte, wie Todoist)
+    const addB = document.createElement("button");
+    addB.type = "button";
+    addB.className = "dem-add board-add";
+    addB.textContent = "＋ Aufgabe hinzufügen";
+    addB.onclick = () => {
+      let dueIso = "";
+      if (col.key === "today") dueIso = todayStr();
+      else if (col.key === "overdue") dueIso = fmtLocal(addDays(new Date(), -1));
+      openNewTaskDialog(dueIso);
+    };
+    colEl.appendChild(addB);
+
     colEl.addEventListener("dragover", e => { e.preventDefault(); colEl.classList.add("drag-over"); });
     colEl.addEventListener("dragleave", () => colEl.classList.remove("drag-over"));
     colEl.addEventListener("drop", e => {
@@ -309,7 +323,6 @@ function renderBoard() {
       else if (col.key === "overdue") { t.done = false; t.due = fmtLocal(addDays(new Date(), -1)); }
       save(); render();
     });
-    colEl.appendChild(bodyEl);
     wrap.appendChild(colEl);
   });
 }
@@ -450,7 +463,13 @@ function demColumn(iso, tasks, isOverdue) {
   body.className = "dem-body";
   tasks.forEach(t => body.appendChild(demCard(t)));
 
-  col.append(body);
+  // ＋ Aufgabe hinzufügen (pro Spalte, wie Todoist)
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dem-add";
+  add.textContent = "＋ Aufgabe hinzufügen";
+  add.onclick = () => openNewTaskDialog(iso);
+  col.append(body, add);
 
   // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
@@ -599,6 +618,12 @@ function buildNoDateColumn(undated) {
     body.appendChild(hint);
   }
   col.appendChild(body);
+  const addNd = document.createElement("button");
+  addNd.type = "button";
+  addNd.className = "dem-add";
+  addNd.textContent = "＋ Aufgabe hinzufügen";
+  addNd.onclick = () => openNewTaskDialog("");
+  col.appendChild(addNd);
 
   // Drop => Datum entfernen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
@@ -716,8 +741,36 @@ function calColumn(label, tasks, isOverdue, isToday, iso) {
 
   const body = document.createElement("div");
   body.className = "dem-body";
-  tasks.forEach(t => body.appendChild(demCard(t)));
+  // Offene Aufgaben oben, erledigte unten in einklappbarem Bereich (wie Listenansicht)
+  const openT = tasks.filter(t => !t.done);
+  const doneT = tasks.filter(t => t.done);
+  openT.forEach(t => body.appendChild(demCard(t)));
+  if (doneT.length) {
+    const sep = document.createElement("div");
+    sep.className = "done-sep cal-done-sep";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "done-toggle";
+    const open = state.doneCols && state.doneCols[iso];
+    btn.textContent = "✓ Erledigt (" + doneT.length + ") " + (open ? "▾" : "▸");
+    btn.onclick = () => {
+      state.doneCols = state.doneCols || {};
+      state.doneCols[iso] = !state.doneCols[iso];
+      save(); render();
+    };
+    sep.appendChild(btn);
+    body.appendChild(sep);
+    if (open) doneT.forEach(t => body.appendChild(demCard(t)));
+  }
   col.appendChild(body);
+
+  // ＋ Aufgabe hinzufügen
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "dem-add";
+  add.textContent = "＋ Aufgabe hinzufügen";
+  add.onclick = () => openNewTaskDialog(iso || (isToday ? todayStr() : ""));
+  col.appendChild(add);
 
   // Drop auf die Spalte => Datum der Aufgabe auf diesen Tag setzen
   col.addEventListener("dragover", e => { e.preventDefault(); col.classList.add("drag-over"); });
