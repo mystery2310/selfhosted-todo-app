@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.8.6";
+window.APP_VERSION = "v0.8.7";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -366,31 +366,7 @@ function renderListBody() {
     reschBtn.style.display = (state.view === "overdue" && overdueCount) ? "" : "none";
   }
 
-  // Demnächst-Ansicht: Spalten pro Tag (wie Todoist), nur mit Fälligkeitsdatum
-  if (state.view === "upcoming") {
-    wrap.classList.add("upcoming-cols");
-    const groups = {};
-    tasks.forEach(t => { if (t.due) (groups[t.due] = groups[t.due] || []).push(t); });
-    const keys = Object.keys(groups).sort();
-    const today = todayStr();
-    // Überfällig-Spalte zuerst, wenn es überfällige gibt
-    const sorted = keys.filter(k => k < today);
-    const rest = keys.filter(k => k >= today);
-    wrap.innerHTML = ""; // ggf. Empty-Meldung zurücksetzen
-    sorted.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], true)));
-    rest.forEach(iso => wrap.appendChild(demColumn(iso, groups[iso], false)));
-    // "Ohne Datum" gehört in Geplant dazu: immer ganz rechts zeigen, auch wenn leer
-    if (state.noDateOpen) {
-      const nodateCol = buildNoDateColumn(tasks.filter(t => !t.due));
-      nodateCol.classList.replace("cal-col", "dem-col");
-      wrap.appendChild(nodateCol);
-    }
-    if (!wrap.children.length) {
-      wrap.innerHTML = `<div class="empty">${emptyMessages.upcoming}</div>`;
-    }
-    return;
-  }
-  wrap.classList.remove("upcoming-cols");
+  // Geplant: normales Listen-Layout wie Alle Aufgaben / Heute fällig / Inbox
 
   tasks.forEach(task => wrap.appendChild(taskEl(task)));
 }

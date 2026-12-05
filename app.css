@@ -416,11 +416,7 @@
   .mini-select:hover { border-color: var(--accent); color: var(--text); }
   .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px; }
 
-  /* ---------- Demnaechst-Ansicht: Spalten pro Tag (Todoist-Optik) ---------- */
-  #taskList.upcoming-cols {
-    display: flex; gap: 14px; align-items: flex-start; flex-wrap: nowrap;
-    overflow-x: auto; padding-bottom: 60px;
-  }
+  /* ---------- Spalten-Layout (Kalender: Spalten pro Tag) ---------- */
   .dem-col {
     flex: 1 1 0; min-width: 0;
     display: flex; flex-direction: column; gap: 8px;
