@@ -380,13 +380,25 @@ $("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value;
 
 // ---------- Labels verwalten ----------
 $("#newLabelBtn")?.addEventListener("click", () => {
-  const name = prompt("Neues Label (z. B. Wichtig, Zuhause):");
-  if (!name || !name.trim()) return;
+  $("#newLabelInput").value = "";
+  $("#labelAddBtn").textContent = "Hinzufügen";
+  $("#labelDialog").showModal();
+  $("#newLabelInput").focus();
+});
+$("#labelAddBtn").addEventListener("click", () => {
+  const name = $("#newLabelInput").value.trim();
+  if (!name) return;
   const colors = ["#dc2626", "#d97706", "#16a34a", "#2563eb", "#7c3aed", "#db2777"];
   const color = colors[state.labels.length % colors.length];
-  state.labels.push({ id: uid(), name: name.trim(), color });
+  state.labels.push({ id: uid(), name, color });
   save(); render();
+  $("#newLabelInput").value = "";
+  $("#newLabelInput").focus();
 });
+$("#newLabelInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); $("#labelAddBtn").click(); }
+});
+$("#labelClose").addEventListener("click", () => $("#labelDialog").close());
 
 // Label-Filter-Optionen bei jedem Render neu füllen
 const _origRender = render;
