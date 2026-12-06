@@ -47,6 +47,34 @@ function repeatLabel(rep) {
   }
   return s;
 }
+// Wiederholungs-Icon: kreisender Pfeil als Inline-SVG im App-Design
+// (statt Emoji – currentColor, damit es sich an Dark Mode & erledigte Tasks anpasst)
+function repeatIcon() {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  // Feather-„repeat“-Pfad: zwei Pfeile, die sich im Uhrzeigersinn kreisen
+  const ns = "http://www.w3.org/2000/svg";
+  const p1 = document.createElementNS(ns, "path");
+  p1.setAttribute("d", "M17 2.1l4 4-4 4");
+  const p2 = document.createElementNS(ns, "path");
+  p2.setAttribute("d", "M3 12V9a4 4 0 0 1 4-4h14");
+  const p3 = document.createElementNS(ns, "path");
+  p3.setAttribute("d", "M7 21.9l-4-4 4-4");
+  const p4 = document.createElementNS(ns, "path");
+  p4.setAttribute("d", "M21 12v3a4 4 0 0 1-4 4H3");
+  svg.append(p1, p2, p3, p4);
+  return svg;
+}
+
 // Naechste Faelligkeit nach einer erledigten Wiederholung (aus dem alten Datum)
 function nextDueDate(oldDueIso, rep) {
   if (!rep) return null;
@@ -289,7 +317,7 @@ function parseQuickAdd(raw) {
     taskTime = timeStr;
   }
 
-  if (repeat) hints.push({ type: "repeat", label: "🔁 " + repeatLabel(repeat) });
+  if (repeat) hints.push({ type: "repeat", label: "↻ " + repeatLabel(repeat) });
   return { title: title.trim().replace(/\s+/g, " "), due, priority, listId, time: taskTime, labels: window._quickLabels || [], repeat, hints };
 }
 
@@ -503,7 +531,7 @@ function boardCard(task) {
   if (task.repeat) {
     const rb = document.createElement("span");
     rb.className = "repeat-badge";
-    rb.textContent = "\uD83D\uDD01";
+    rb.appendChild(repeatIcon());
     rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
     title.append(rb, " ");
   }
@@ -730,7 +758,7 @@ function demCard(task) {
   if (task.repeat) {
     const rb = document.createElement("span");
     rb.className = "repeat-badge";
-    rb.textContent = "\uD83D\uDD01";
+    rb.appendChild(repeatIcon());
     rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
     title.append(rb, " ");
   }
@@ -906,7 +934,7 @@ function calChip(task) {
   if (task.repeat) {
     const rb = document.createElement("span");
     rb.className = "repeat-badge";
-    rb.textContent = "\uD83D\uDD01";
+    rb.appendChild(repeatIcon());
     rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
     title.append(rb, " ");
   }
@@ -1188,7 +1216,7 @@ function taskEl(task) {
   if (task.repeat) {
     const rb = document.createElement("span");
     rb.className = "repeat-badge";
-    rb.textContent = "\uD83D\uDD01";
+    rb.appendChild(repeatIcon());
     rb.title = "Wiederholt sich: " + repeatLabel(task.repeat);
     title.prepend(rb, " ");
   }
