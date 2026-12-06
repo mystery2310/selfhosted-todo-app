@@ -158,7 +158,11 @@ state.sortDir = state.sortDir || 1; // 1 = aufsteigend, -1 = absteigend
 state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
 state.doneCols = state.doneCols || {};
 state.labelFilter = state.labelFilter || "all";
-state.selection = state.selection || {}; // Bulk-Editing: markierte Task-IDs
+// Auswahl & Auswahl-Modus sind UI-Zustand, kein Datenbestand:
+// beim Laden immer frisch starten (sonst bleibt der Modus haften und
+// Klicks öffnen Tasks nicht mehr, sondern wählen sie aus)
+state.selection = {};
+state.selectMode = false;
 
 // Wiederholer: überfällige Instanzen beim Start auf das nächste Datum ziehen
 if (state.tasks) advanceRecurringTasks();
@@ -1173,18 +1177,8 @@ function taskEl(task) {
   const check = document.createElement("button");
   check.className = "check"; check.title = task.done ? "Wieder öffnen" : "Erledigt";
   check.onclick = e => { e.stopPropagation(); toggleTask(task); };
-  // Im Auswahl-Modus: Klick wählt ab; sonst nur Strg/Cmd/Shift-Klick (ohne Bearbeiten zu öffnen)
-  el.addEventListener("click", e => {
-    if (selMode) {
-      e.preventDefault();
-      state.selection[task.id] = !state.selection[task.id];
-      save(); render();
-    } else if (e.ctrlKey || e.metaKey || e.shiftKey) {
-      e.preventDefault();
-      state.selection[task.id] = !state.selection[task.id];
-      save(); render();
-    }
-  });
+  // (Der Klick-Handler lives ganz unten bei taskEl-Ende – hier keinen zweiten
+  // hinzufügen: zwei Handler hätten die Auswahl im selben Klick doppelt getoggelt)
 
   // Body: Titel + Beschreibung (je eine Zeile, mit Ellipsis abgeschnitten)
   const body = document.createElement("div");
@@ -1324,14 +1318,18 @@ function taskEl(task) {
     save(); render();
   });
 
-  // Klick auf die Karte: im Auswahl-Modus auswählen, sonst Bearbeiten (einheitlich wie im Rest der App)
-  el.addEventListener("click", () => {
-    if (state.selectMode) {
+  // Klick auf die Karte – EINZIGE Klick-Handler:
+  //  · Auswahl-Modus an  -> Klick wählt ab/ab
+  //  · Strg/Cmd/Shift-Klick -> auswählen (ohne Dialog)
+  //  · sonst -> Bearbeiten-Dialog öffnen
+  el.addEventListener("click", e => {
+    if (state.selectMode || e.ctrlKey || e.metaKey || e.shiftKey) {
+      e.preventDefault();
       state.selection[task.id] = !state.selection[task.id];
       save(); render();
-      return;
+    } else {
+      openEdit(task.id);
     }
-    openEdit(task.id);
   });
   return el;
 }

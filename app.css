@@ -811,7 +811,7 @@
   .td-title-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 0; }
   .td-check {
     width: 22px; height: 22px; min-width: 22px; border-width: 1.6px;
-    margin-top: 6px;
+    align-self: center; /* exakt vertikal mittig zum Titel-Input */
     /* mittig zwischen Fensterrand und Titel: -4px aus dem Padding, +4px mehr Abstand zum Titel (gap 12 + 4 = 16) */
     margin-left: -4px; margin-right: 4px;
   }
