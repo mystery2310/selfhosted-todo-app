@@ -22,7 +22,7 @@ pub struct Label {
     pub color: String,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Hash)]
 pub struct Subtask {
     pub id: String,
     pub title: String,
@@ -30,7 +30,7 @@ pub struct Subtask {
 }
 
 /// repeat = { every: "daily"|"weekly"|"monthly", n, weekdays? } wie im Prototyp
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Hash)]
 pub struct Repeat {
     pub every: String,
     pub n: i32,
@@ -95,6 +95,13 @@ fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// Hash nur über die ID (genügt für DragDropItem in egui_dnd; f64 ist nicht Hash).
+impl std::hash::Hash for Task {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.id.hash(state);
+    }
+}
+
 // ---------- Datums-Helfer (lokal, wie im Prototyp) ----------
 
 use chrono::{Datelike, Local, NaiveDate};
@@ -102,7 +109,7 @@ use chrono::{Datelike, Local, NaiveDate};
 const WEEKDAYS: [&str; 7] = [
     "Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag",
 ];
-const MONTHS_SHORT: [&str; 12] = [
+pub const MONTHS_SHORT: [&str; 12] = [
     "Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.",
 ];
 

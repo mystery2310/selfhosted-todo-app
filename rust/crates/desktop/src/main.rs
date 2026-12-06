@@ -2,8 +2,9 @@
 //! Palette/Layout nach todo-app/app.css (Light+Dark), Zeilen à la Todoist,
 //! Sidebar mit Zählern, Chip-Toolbar, Board-Ansicht.
 
-use eframe::egui::{self, Color32, Pos2, RichText, Stroke, Vec2, Rect};
+use eframe::egui::{self, Color32, Pos2, RichText, Stroke, Vec2};
 use todo_core::{self as c, Label, List, Repeat, Task};
+use chrono::{Datelike, NaiveDate};
 
 // ---------- Design-Tokens (aus app.css :root / [data-theme=dark]) ----------
 
@@ -113,6 +114,12 @@ enum Mode {
 }
 
 #[derive(PartialEq, Clone, Copy)]
+enum CalView {
+    Woche,
+    Monat,
+}
+
+#[derive(PartialEq, Clone, Copy)]
 enum StatusFilter {
     All,
     Open,
@@ -134,6 +141,14 @@ struct App {
 
     adding_list: bool,
     new_list_name: String,
+
+    /// Quick-Add-Zeile oben in der Listen-Ansicht
+    quick_add: String,
+
+    /// Kalender: Anker-Datum + Unteransicht
+    cal_anchor: chrono::NaiveDate,
+    cal_view: CalView,
+
 
     /// Cache pro Frame
     lists: Vec<List>,
@@ -176,6 +191,9 @@ impl App {
             label_filter: None,
             adding_list: false,
             new_list_name: String::new(),
+            quick_add: String::new(),
+            cal_anchor: c::today(),
+            cal_view: CalView::Monat,
             styles_init: false,
             lists: vec![],
             labels: vec![],
@@ -799,31 +817,45 @@ impl App {
         match self.mode {
             Mode::Liste => self.list_view(ui, p),
             Mode::Board => self.board_view(ui, p),
-            Mode::Kalender => {
-                ui.add_space(30.0);
-                ui.add(
-                    egui::Label::new(
-                        RichText::new("Kalender-Ansicht (Woche/Monat/Agenda) folgt als Nächster Schritt.")
-                            .color(p.dim),
-                    ),
-                );
-            }
+            Mode::Kalender => self.calendar_view(ui, p),
         }
     }
 
     fn list_view(&mut self, ui: &mut egui::Ui, p: &Pal) {
         let tasks = self.filtered();
         let show_done_split = self.status == StatusFilter::All;
-        let open: Vec<Task> = tasks.iter().filter(|t| !t.done).cloned().collect();
+        let mut open: Vec<Task> = tasks.iter().filter(|t| !t.done).cloned().collect();
         let done: Vec<Task> = tasks.iter().filter(|t| t.done).cloned().collect();
+        let tasks_empty = tasks.is_empty();
 
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                for t in &open {
-                    self.task_row(ui, p, t);
-                    ui.add_space(2.0);
+                // Quick-Add-Zeile (wie "+ Neue Aufgabe hinzufügen… (Enter)" im Prototyp)
+                self.quick_add_row(ui, p);
+                ui.add_space(6.0);
+
+                // Offene Aufgaben: Drag & Drop zum Sortieren
+                let dnd_id = ui.make_persistent_id("list_dnd");
+                let resp = egui_dnd::dnd(ui, dnd_id).show_vec(&mut open, |ui, item, handle, _state| {
+                    handle.ui_sized(ui, Vec2::new(ui.available_width(), 42.0), |ui| {
+                        self.task_row(ui, p, item);
+                    });
+                });
+                if let Some(u) = resp.final_update() {
+                    if u.from < open.len() && u.to < open.len() {
+                        let moved = open.remove(u.from);
+                        open.insert(u.to, moved);
+                        // neue manuelle Reihenfolge persistent machen
+                        for (i, t) in open.iter().enumerate() {
+                            let mut tt = t.clone();
+                            tt.ord = i as f64;
+                            let _ = self.store.save_task(&tt);
+                        }
+                        self.reload();
+                    }
                 }
+
                 if show_done_split && !done.is_empty() {
                     ui.add_space(8.0);
                     ui.add(
@@ -840,7 +872,7 @@ impl App {
                     self.task_row(ui, p, t);
                     ui.add_space(2.0);
                 }
-                if tasks.is_empty() {
+                if tasks_empty {
                     ui.add_space(24.0);
                     ui.add(
                         egui::Label::new(
@@ -849,6 +881,42 @@ impl App {
                     );
                 }
             });
+    }
+
+    /// Quick-Add: "Einkaufsliste machen !heute !! #Privat" (Enter = anlegen)
+    fn quick_add_row(&mut self, ui: &mut egui::Ui, p: &Pal) {
+        let resp = ui.add(
+            egui::TextEdit::singleline(&mut self.quick_add)
+                .hint_text("＋  Neue Aufgabe hinzufügen…  (Enter)")
+                .desired_width(f32::INFINITY),
+        );
+        let enter = resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if enter {
+            let (title, due, prio, list_id) = parse_quick_add(&self.quick_add, &self.lists);
+            self.quick_add.clear();
+            if !title.is_empty() {
+                let default_list = match &self.view {
+                    View::List(id) => Some(id.clone()),
+                    _ => None,
+                };
+                let t = Task {
+                    id: String::new(),
+                    title,
+                    description: String::new(),
+                    list_id: list_id.or(default_list),
+                    due,
+                    time: None,
+                    priority: prio,
+                    done: false,
+                    ord: 0.0,
+                    created: c::date_to_str(c::today()),
+                    labels: vec![],
+                    subtasks: vec![],
+                    repeat: None,
+                };
+                self.save_new(&t);
+            }
+        }
     }
 
     /// Eine Aufgabenzeile wie im Prototyp (.task):
@@ -1128,6 +1196,232 @@ impl App {
                 };
                 ui.add(egui::Label::new(rt).selectable(false));
             }
+        });
+        if resp.clicked() {
+            self.editing = Some(t.clone());
+        }
+    }
+
+    // ---------- Kalender (Woche/Monat) ----------
+
+    fn calendar_view(&mut self, ui: &mut egui::Ui, p: &Pal) {
+        use chrono::{Duration, NaiveDate};
+
+        // Kopfzeile: Navigation + Woche/Monat-Umschalter
+        ui.horizontal(|ui| {
+            if ui.add(egui::Button::new(RichText::new("◀").color(p.dim))).clicked() {
+                self.cal_anchor = match self.cal_view {
+                    CalView::Woche => self.cal_anchor - Duration::days(7),
+                    CalView::Monat => {
+                        let (y, m) = (self.cal_anchor.year(), self.cal_anchor.month());
+                        NaiveDate::from_ymd_opt(if m == 1 { y - 1 } else { y },
+                            if m == 1 { 12 } else { m - 1 }, 1)
+                            .unwrap_or(self.cal_anchor)
+                    }
+                };
+            }
+            let title = match self.cal_view {
+                CalView::Woche => {
+                    let (y, mo, d) = (self.cal_anchor.year(), self.cal_anchor.month(), self.cal_anchor.day());
+                    let date = NaiveDate::from_ymd_opt(y, mo, d).unwrap_or(self.cal_anchor);
+                    format!("KW {} · {} {}", date.iso_week().week(), date.day(), c::MONTHS_SHORT[date.month() as usize - 1])
+                }
+                CalView::Monat => {
+                    let (y, mo) = (self.cal_anchor.year(), self.cal_anchor.month());
+                    format!("{} {}", c::MONTHS_SHORT[mo as usize - 1], y)
+                }
+            };
+            ui.add(egui::Label::new(RichText::new(title).size(16.0).strong().color(p.text)));
+            if ui.add(egui::Button::new(RichText::new("▶").color(p.dim))).clicked() {
+                self.cal_anchor = match self.cal_view {
+                    CalView::Woche => self.cal_anchor + Duration::days(7),
+                    CalView::Monat => {
+                        let (y, m) = (self.cal_anchor.year(), self.cal_anchor.month());
+                        NaiveDate::from_ymd_opt(if m == 12 { y + 1 } else { y },
+                            if m == 12 { 1 } else { m + 1 }, 1)
+                            .unwrap_or(self.cal_anchor)
+                    }
+                };
+            }
+            if ui.add(egui::Button::new(RichText::new("Heute").color(p.dim))).clicked() {
+                self.cal_anchor = c::today();
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let w = self.cal_view == CalView::Woche;
+                if ui.add(egui::Button::new(
+                    RichText::new("Woche").strong().color(if w { p.text } else { p.dim }),
+                )).clicked() {
+                    self.cal_view = CalView::Woche;
+                }
+                if ui.add(egui::Button::new(
+                    RichText::new("Monat").strong().color(if w { p.dim } else { p.text }),
+                )).clicked() {
+                    self.cal_view = CalView::Monat;
+                }
+            });
+        });
+        ui.add_space(8.0);
+
+        let today = c::date_to_str(c::today());
+        match self.cal_view {
+            CalView::Monat => {
+                let (y, mo) = (self.cal_anchor.year(), self.cal_anchor.month());
+                let first = NaiveDate::from_ymd_opt(y, mo, 1).unwrap_or(self.cal_anchor);
+                // Wochenstart Montag: Shift berechnen
+                let shift = (first.weekday().num_days_from_monday()) as i64;
+                let grid_start = first - Duration::days(shift);
+
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(12u8)
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        // Wochentag-headers
+                        ui.horizontal(|ui| {
+                            for wd in ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] {
+                                ui.add_sized(
+                                    Vec2::new(ui.available_width() / 7.0 - 6.0, 20.0),
+                                    egui::Label::new(
+                                        RichText::new(wd).size(11.5).strong().color(p.dim),
+                                    ),
+                                );
+                            }
+                        });
+                        ui.add_space(2.0);
+                        // 6 Wochen × 7 Tage
+                        for week in 0..6 {
+                            ui.horizontal(|ui| {
+                                for day in 0..7 {
+                                    let date = grid_start + Duration::days((week * 7 + day) as i64);
+                                    let date_s = c::date_to_str(date);
+                                    let in_month = date.month() == mo;
+                                    let is_today = date_s == today;
+                                    self.calendar_cell(ui, p, &date_s, in_month, is_today);
+                                }
+                            });
+                            ui.add_space(2.0);
+                        }
+                    });
+            }
+            CalView::Woche => {
+                let (y, mo, d) = (self.cal_anchor.year(), self.cal_anchor.month(), self.cal_anchor.day());
+                let anchor = NaiveDate::from_ymd_opt(y, mo, d).unwrap_or(self.cal_anchor);
+                let monday = anchor - Duration::days(anchor.weekday().num_days_from_monday() as i64);
+                egui::Frame::new()
+                    .fill(p.panel)
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(12u8)
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for day in 0..7 {
+                                let date = monday + Duration::days(day);
+                                let date_s = c::date_to_str(date);
+                                let is_today = date_s == today;
+                                let width = ui.available_width() / 7.0 - 6.0;
+                                ui.horizontal(|ui| {
+                                    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 560.0), egui::Sense::hover());
+                                    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                                    child.vertical(|ui| {
+                                        ui.add(egui::Label::new(
+                                            RichText::new(format!("{}. {}", date.day(), c::MONTHS_SHORT[date.month() as usize - 1]))
+                                                .size(12.0)
+                                                .strong()
+                                                .color(if is_today { p.accent } else { p.dim }),
+                                        ));
+                                        ui.add_space(4.0);
+                                        let todays: Vec<Task> = self
+                                            .all_tasks
+                                            .iter()
+                                            .filter(|t| t.due.as_deref() == Some(date_s.as_str()))
+                                            .cloned()
+                                            .collect();
+                                        for t in &todays {
+                                            self.cal_chip(ui, p, t, &today);
+                                        }
+                                    });
+                                });
+                            }
+                        });
+                    });
+            }
+        }
+    }
+
+    /// Eine Tages-Zelle im Monatsraster (wie .cal-day im Prototyp)
+    fn calendar_cell(&mut self, ui: &mut egui::Ui, p: &Pal, date_s: &str, in_month: bool, is_today: bool) {
+        let width = ui.available_width() / 7.0 - 6.0;
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 86.0), egui::Sense::hover());
+        let bg = if is_today {
+            p.accent_soft
+        } else if in_month {
+            p.panel
+        } else {
+            p.bg
+        };
+        ui.painter().rect(
+            rect,
+            8u8,
+            bg,
+            Stroke::new(1.0, if is_today { p.accent } else { p.border }),
+            egui::StrokeKind::Middle,
+        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        child.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.add_space(6.0);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    ui.add_space(6.0);
+                    ui.add(egui::Label::new(
+                        RichText::new(date_s[8..].parse::<i32>().map(|n| n.to_string()).unwrap_or_default())
+                            .size(11.5)
+                            .color(if is_today { p.accent } else { if in_month { p.text } else { p.dim } }),
+                    ));
+                });
+            });
+            let today = c::date_to_str(c::today());
+            let todays: Vec<Task> = self
+                .all_tasks
+                .iter()
+                .filter(|t| t.due.as_deref() == Some(date_s))
+                .cloned()
+                .collect();
+            let more = todays.len().saturating_sub(3);
+            for t in todays.iter().take(3) {
+                self.cal_chip(ui, p, t, &today);
+            }
+            if more > 0 {
+                ui.add(egui::Label::new(
+                    RichText::new(format!("+{} mehr", more)).size(10.5).color(p.dim),
+                ));
+            }
+        });
+    }
+
+    /// Kleiner Chip mit Fälligkeits-Punkt + Titel (klickbar => Editor)
+    fn cal_chip(&mut self, ui: &mut egui::Ui, p: &Pal, t: &Task, today: &str) {
+        let overdue = !t.done && t.due.as_deref().map(|d| d < today).unwrap_or(false);
+        let dot_color = if overdue { p.danger } else { p.accent };
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width() - 8.0, 20.0), egui::Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(rect, 5u8, p.accent_soft);
+        }
+        let dot_x = rect.min.x + 8.0;
+        let dot_y = rect.center().y;
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        child.horizontal(|ui| {
+            ui.add_space(4.0);
+            let pos = Pos2::new(dot_x, dot_y);
+            ui.painter().circle_filled(pos, 3.0, dot_color);
+            let title = if t.title.len() > 14 {
+                format!("{}…", &t.title[..t.title.floor_char_boundary(13)])
+            } else {
+                t.title.clone()
+            };
+            let rt = RichText::new(title).size(11.0);
+            let rt = if t.done { rt.strikethrough().color(p.dim) } else { rt.color(p.text) };
+            ui.add(egui::Label::new(rt).selectable(false));
         });
         if resp.clicked() {
             self.editing = Some(t.clone());
@@ -1439,6 +1733,46 @@ enum EditorCmd {
     Save,
     Delete,
     Close,
+}
+
+/// Quick-Add-Parsing (angelehnt an den Prototyp):
+/// "Report morgen !2 #Arbeit" → ("Report", Some(morgen), 2, Arbeit-Liste)
+fn parse_quick_add(
+    input: &str,
+    lists: &[List],
+) -> (String, Option<String>, i32, Option<String>) {
+    let today = c::today();
+    let mut title_parts: Vec<&str> = vec![];
+    let mut due: Option<String> = None;
+    let mut prio: i32 = 1;
+    let mut list_id: Option<String> = None;
+
+    for word in input.split_whitespace() {
+        if let Some(d) = word.strip_prefix("!heute") {
+            due = Some(c::date_to_str(today));
+            if !d.is_empty() { title_parts.push(word); }
+        } else if let Some(d) = word.strip_prefix("!morgen") {
+            due = Some(c::date_to_str(today + chrono::Duration::days(1)));
+            if !d.is_empty() { title_parts.push(word); }
+        } else if let Some(d) = word.strip_prefix("!übermorgen") {
+            due = Some(c::date_to_str(today + chrono::Duration::days(2)));
+            if !d.is_empty() { title_parts.push(word); }
+        } else if word.starts_with('!') && word[1..].chars().all(|c| c.is_ascii_digit()) && word.len() > 1 {
+            prio = word[1..].parse().unwrap_or(1).clamp(0, 2);
+        } else if word == "!!" {
+            prio = 2;
+        } else if word.starts_with('#') {
+            let name = &word[1..];
+            list_id = lists
+                .iter()
+                .find(|l| l.name.eq_ignore_ascii_case(name))
+                .map(|l| l.id.clone());
+        } else {
+            title_parts.push(word);
+        }
+    }
+    let title = title_parts.join(" ");
+    (title, due, prio, list_id)
 }
 
 fn main() -> eframe::Result {
