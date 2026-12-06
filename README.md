@@ -17,6 +17,7 @@ Eine selbstgehostete, datenschutzfreundliche ToDo-Listen-App – ohne Tracking, 
 | Labels (farbig, filterbar, im Dialog wählbar) | ✅ v0.9.6 |
 | Bulk-Editing („☑ Auswahl"-Modus, Strg+Klick) | ✅ v0.9.7 |
 | Ansichten: Liste / Board / Kalender (Woche/Monat/Agenda) | ✅ v0.9.6 |
+| 📱 Mobile-Prototyp (Material Design 3, eigenes Layout) | ✅ v0.1 |
 | Demnächst-Ansicht, „Heute fällig", „Geplant", „Überfällig" | ✅ v0.9.6 |
 | Suche & Filter (Offen / Erledigt / Alle, Prio, Label) | ✅ v0.9.6 |
 | Drag & Drop Sortierung + resizebare Spalten | ✅ v0.9.6 |
@@ -28,6 +29,13 @@ Eine selbstgehostete, datenschutzfreundliche ToDo-Listen-App – ohne Tracking, 
 ## 🖥️ Prototyp ausprobieren
 
 ➡️ Live (GitHub Pages): https://mystery2310.github.io/selfhosted-todo-app/todo-prototyp.html
+➡️ 📱 Mobile (Material Design 3): https://mystery2310.github.io/selfhosted-todo-app/mobile-prototyp.html
+
+> **Mobile-Prototyp:** `mobile-prototyp.html` + `mobile.css` + `mobile.js` (bewusst getrennt vom Desktop-Prototyp).
+> Material Design 3: Bottom-Navigation (Heute · Geplant · Projekte · Mehr), FAB, Bottom-Sheets,
+> Task-Editor (Fälligkeit, Prio, Projekt, Labels, Wiederholung, Unteraufgaben, Beschreibung, Kommentare),
+> Wischgesten (→ erledigen, ← löschen mit Undo), Bulk-Auswahl-Modus, Suche, Dark Mode.
+> Daten: eigener localStorage-Key `todo-mobile-v1` (unabhängig vom Desktop-Prototyp).
 
 Alternativ lokal:
 1. Repo klonen

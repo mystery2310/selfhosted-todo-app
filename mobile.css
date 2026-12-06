@@ -1,0 +1,641 @@
+/* ============================================================
+   ToDo Mobile – Prototyp (Material Design 3 / Material You)
+   Eigene Mobile-Datei – Desktop (app.css) bleibt unberührt.
+   ============================================================ */
+
+/* ---------- MD3-Farbtokens (Light) – abgeleitet vom Desktop-Akzent #4f46e5 ---------- */
+:root {
+  --md-primary:            #4f46e5;
+  --md-on-primary:         #ffffff;
+  --md-primary-container:  #e1e0ff;
+  --md-on-primary-container: #1d1562;
+
+  --md-surface:            #fdfaff;
+  --md-surface-dim:        #ddd8e3;
+  --md-surface-container:  #f3edf7;
+  --md-surface-container-high: #ece6f0;
+  --md-surface-container-highest: #e6e0e9;
+  --md-on-surface:         #1c1b1f;
+  --md-on-surface-variant: #49454f;
+  --md-outline:            #79747e;
+  --md-outline-variant:    #cac4d0;
+
+  --md-error:              #b3261e;
+  --md-error-container:    #f9dedc;
+  --md-on-error-container: #410e0b;
+
+  --md-success:            #146c2e;
+  --md-success-container:  #c4eed0;
+
+  /* Typografie (MD3-Skalen) */
+  --md-font: "Roboto", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --fs-headline-small: 24px;
+  --fs-title-medium:   15px;
+  --fs-body-medium:    14px;
+  --fs-label-small:    11px;
+
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 28px;
+
+  --bottomnav-h: 64px;
+}
+
+[data-theme="dark"] {
+  --md-primary:            #c3c0ff;
+  --md-on-primary:         #21005e;
+  --md-primary-container:  #3a2fa8;
+  --md-on-primary-container: #e1e0ff;
+
+  --md-surface:            #141218;
+  --md-surface-dim:        #141218;
+  --md-surface-container:  #211f26;
+  --md-surface-container-high: #2b2930;
+  --md-surface-container-highest: #36343b;
+  --md-on-surface:         #e6e1e9;
+  --md-on-surface-variant: #cac4d0;
+  --md-outline:            #938f99;
+  --md-outline-variant:    #49454f;
+
+  --md-error:              #f2b8b5;
+  --md-error-container:    #8c1d18;
+  --md-on-error-container: #f9dedc;
+
+  --md-success:            #6dd58c;
+  --md-success-container:  #0f5223;
+}
+
+/* ---------- Reset & Basis ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; }
+body {
+  font-family: var(--md-font);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+  transition: background .2s, color .2s;
+}
+
+/* ---------- Ripple (MD3) ---------- */
+.ripple-host { position: relative; overflow: hidden; }
+.ripple {
+  position: absolute; border-radius: 50%;
+  background: currentColor; opacity: .12;
+  transform: scale(0); animation: ripple .45s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
+
+/* ---------- Top App Bar ---------- */
+.app-bar {
+  background: var(--md-surface-container);
+  padding: 10px 8px 6px;
+  flex: none;
+  box-shadow: none;
+  transition: background .2s;
+}
+.app-bar.elevated { background: var(--md-surface-container-high); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.app-bar-row { display: flex; align-items: center; }
+.app-bar-title {
+  font-size: var(--fs-headline-small);
+  font-weight: 500;
+  flex: 1;
+  padding-left: 12px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.app-bar-actions { display: flex; gap: 2px; }
+
+.icon-btn {
+  width: 44px; height: 44px;
+  border: none; background: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+}
+.icon-btn:active { background: var(--md-surface-container-highest); }
+.icon-btn svg { width: 24px; height: 24px; fill: currentColor; }
+
+/* ---------- Suchleiste (einklappbar) ---------- */
+.search-wrap { padding: 6px 12px 10px; }
+.search-wrap[hidden], .sheet-overlay[hidden] { display: none !important; }
+/* Globale MD3-Regel: hidden-Elemente immer ausblenden
+   (.icon-btn hat sonst display:flex und würde das hidden-Attribut überstimmen) */
+[hidden] { display: none !important; }
+.search-wrap input {
+  width: 100%; height: 44px;
+  border-radius: var(--md-shape-xl);
+  border: none;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  padding: 0 18px;
+  font-size: var(--fs-body-medium);
+  font-family: var(--md-font);
+  outline: none;
+}
+.search-wrap input::placeholder { color: var(--md-on-surface-variant); }
+
+/* ---------- Inhalt ---------- */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 12px calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + 84px);
+}
+
+/* ---------- Abschnittsüberschriften (MD3 „Section Header") ---------- */
+.section-header {
+  font-size: var(--fs-title-medium);
+  font-weight: 600;
+  color: var(--md-primary);
+  padding: 18px 4px 6px;
+}
+.section-header:first-child { padding-top: 8px; }
+
+/* ---------- Task-Karte (Phase-1-Lite, wird in Phase 2 verfeinert) ---------- */
+.task-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--md-surface-container);
+  border-radius: var(--md-shape-lg);
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  min-height: 56px;
+}
+.task-card.done { opacity: .55; }
+.task-card.done .task-title { text-decoration: line-through; }
+.task-title { flex: 1; font-size: var(--fs-title-medium); line-height: 1.3; }
+
+/* MD3-Checkbox-Lite */
+.md-check {
+  width: 24px; height: 24px; flex: none;
+  border: 2px solid var(--md-on-surface-variant);
+  border-radius: 6px;
+  background: none; cursor: pointer;
+  position: relative;
+  transition: background .15s, border-color .15s;
+}
+.md-check.on { background: var(--md-primary); border-color: var(--md-primary); }
+.md-check.on::after {
+  content: ""; position: absolute; left: 7px; top: 3px;
+  width: 5px; height: 10px;
+  border: solid var(--md-on-primary); border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Chips / Meta unter dem Titel (Phase 1: nur Fälligkeit als Text) */
+.task-meta { font-size: var(--fs-label-small); color: var(--md-on-surface-variant); margin-top: 2px; }
+.task-meta.overdue { color: var(--md-error); font-weight: 600; }
+
+/* ---------- FAB (MD3) ---------- */
+.fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + 16px);
+  width: 56px; height: 56px;
+  border: none; border-radius: var(--md-shape-lg);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 6px rgba(0,0,0,.2);
+  z-index: 30;
+}
+.fab svg { width: 24px; height: 24px; fill: currentColor; }
+.fab:active { box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+
+/* ---------- Snackbar (MD3) ---------- */
+.snackbar {
+  position: fixed;
+  left: 50%; transform: translateX(-50%) translateY(200%);
+  bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + 12px);
+  max-width: min(560px, calc(100% - 32px));
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  padding: 14px 16px;
+  border-radius: var(--md-shape-sm);
+  font-size: var(--fs-body-medium);
+  box-shadow: 0 3px 6px rgba(0,0,0,.25);
+  transition: transform .25s cubic-bezier(.2,0,0,1);
+  z-index: 40;
+}
+.snackbar.show { transform: translateX(-50%) translateY(0); }
+
+/* ---------- Bottom Navigation Bar (MD3) ---------- */
+.bottom-nav {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--md-surface-container);
+  display: flex;
+  z-index: 20;
+  transition: background .2s;
+}
+.nav-item {
+  flex: 1;
+  border: none; background: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px;
+  font-family: var(--md-font);
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  padding-top: 10px;
+}
+.nav-indicator {
+  width: 64px; height: 32px;
+  border-radius: var(--md-shape-xl);
+  display: flex; align-items: center; justify-content: center;
+  transition: background .2s;
+}
+.nav-indicator svg { width: 24px; height: 24px; fill: currentColor; stroke: currentColor; display: block; }
+.nav-label { font-size: var(--fs-label-small); font-weight: 500; }
+.nav-item.active { color: var(--md-on-surface); font-weight: 600; }
+.nav-item.active .nav-indicator { background: var(--md-primary-container); color: var(--md-on-primary-container); }
+
+/* ---------- Leerer Zustand ---------- */
+.empty-state {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+  padding: 48px 24px;
+  font-size: var(--fs-body-medium);
+}
+.empty-state .big { font-size: 40px; margin-bottom: 12px; }
+
+/* ---------- Platzhalter-Inhalt (Phase 1) ---------- */
+.phase-note {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: var(--md-shape-md);
+  padding: 14px 16px;
+  font-size: var(--fs-body-medium);
+  margin-bottom: 16px;
+  line-height: 1.45;
+}
+
+/* ---------- Footer-Version im „Mehr"-Tab ---------- */
+.more-footer {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+  font-size: var(--fs-label-small);
+  padding: 32px 0 8px;
+  line-height: 1.6;
+}
+
+/* ---------- Zentrierte App-Spalte (auch auf breiten Bildschirmen) ----------
+   Basis: alles ist max. 480px breit und mittig. Fixed-Elemente (Bottom-Nav,
+   FAB, Snackbar) werden ohne Transform-Konflikte zentriert:
+   left/right 0 + margin auto bzw. calc aus der Viewport-Mitte. */
+.app-bar, .content {
+  width: 100%; max-width: 480px; margin-left: auto; margin-right: auto;
+}
+.bottom-nav { left: 0; right: 0; margin-left: auto; margin-right: auto; max-width: 480px; }
+@media (min-width: 600px) {
+  body { background: var(--md-surface-dim); }
+  .bottom-nav { border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0; }
+}
+/* FAB: 16px vom rechten Rand der 480px-Spalte (50vw = Mitte, min(240px,50vw) = rechte Kante der Spalte) */
+.fab {
+  right: auto;
+  left: calc(50vw + min(240px, 50vw) - 72px);
+}
+
+
+/* ============================================================
+   Phase 2: Task-Karte, Pills, Swipe-Wischgesten
+   ============================================================ */
+.task-card .task-body { flex: 1; min-width: 0; }
+.task-card.selected { outline: 2px solid var(--md-primary); outline-offset: -2px; background: var(--md-primary-container); }
+.task-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.task-meta { font-size: var(--fs-label-small); color: var(--md-on-surface-variant); }
+.task-meta.overdue { color: var(--md-error); font-weight: 600; }
+
+.pill {
+  display: inline-flex; align-items: center;
+  font-size: var(--fs-label-small); font-weight: 600;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface-variant);
+}
+.pill.p2 { background: var(--md-error-container); color: var(--md-on-error-container); }
+.pill.p1 { background: #fef3c7; color: #92400e; }
+[data-theme="dark"] .pill.p1 { background: #4a3a10; color: #fcd34d; }
+.pill.label { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+[data-theme="dark"] .pill.label { color: color-mix(in srgb, var(--c) 70%, white); }
+
+/* Swipe-Layer */
+.swipe-wrap { position: relative; margin-bottom: 8px; }
+.swipe-wrap .task-card { margin-bottom: 0; position: relative; z-index: 2; background: var(--md-surface-container); touch-action: pan-y; }
+.swipe-bg {
+  position: absolute; inset: 0; z-index: 1;
+  border-radius: var(--md-shape-lg);
+  display: flex; align-items: center;
+  padding: 0 24px;
+  opacity: 0; transition: opacity .15s;
+}
+.swipe-bg svg { width: 24px; height: 24px; fill: #fff; }
+.swipe-bg-left { justify-content: flex-end; background: var(--md-error); }        /* links wischen -> Löschen */
+.swipe-bg-right { justify-content: flex-start; background: var(--md-success); }   /* rechts wischen -> Erledigt */
+.swipe-wrap.swipe-left-open .swipe-bg-left { opacity: 1; }
+.swipe-wrap.swipe-right-open .swipe-bg-right { opacity: 1; }
+
+/* ============================================================
+   Phase 4: Filter-Leiste, Chips, Projekt-Rows, Auswahl-Leiste
+   ============================================================ */
+.filter-bar {
+  display: flex; align-items: center; gap: 6px;
+  overflow-x: auto; scrollbar-width: none;
+  padding: 4px 0 10px;
+  position: sticky; top: 0; z-index: 5;
+  background: var(--md-surface);
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  min-height: 32px;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+.chip.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+  font-weight: 600;
+}
+.mini-select {
+  flex: none;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  font-family: var(--md-font);
+  font-size: var(--fs-label-small);
+  padding: 0 8px;
+}
+.add-task-row { display: block; width: 100%; margin-top: 8px; padding: 12px; text-align: center; }
+
+.proj-row {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--md-surface-container);
+  border: none;
+  border-radius: var(--md-shape-lg);
+  padding: 14px 16px;
+  margin-bottom: 8px;
+  width: 100%;
+  text-align: left;
+  font-family: var(--md-font);
+  color: var(--md-on-surface);
+  cursor: pointer;
+}
+.proj-avatar {
+  width: 44px; height: 44px; flex: none;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.proj-name { font-size: var(--fs-title-medium); font-weight: 500; }
+.chev { width: 20px; height: 20px; fill: var(--md-on-surface-variant); flex: none; }
+
+/* Auswahl-Aktionsleiste (ersetzt FAB-Bereich unten) */
+.select-bar {
+  position: fixed;
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + 8px);
+  max-width: min(480px, calc(100% - 24px));
+  width: calc(100% - 24px);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-radius: var(--md-shape-lg);
+  display: flex; align-items: center;
+  padding: 6px 8px 6px 16px;
+  gap: 2px;
+  box-shadow: 0 3px 6px rgba(0,0,0,.25);
+  z-index: 31;
+}
+/* Wichtig: sonst überstimmt die Klassen-Regel display:flex das hidden-Attribut */
+.select-bar[hidden] { display: none !important; }
+.select-bar span { flex: 1; font-size: var(--fs-body-medium); font-weight: 500; }
+.select-bar .icon-btn { color: var(--md-on-primary); }
+.select-bar .icon-btn:active { background: rgba(255,255,255,.15); }
+
+/* ============================================================
+   Phase 3: Bottom Sheet (MD3) & Editor
+   ============================================================ */
+.sheet-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.4);
+  z-index: 50;
+  display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0; transition: opacity .2s;
+}
+.sheet-overlay.open { opacity: 1; }
+.sheet {
+  width: 100%; max-width: 480px;
+  max-height: 88dvh;
+  background: var(--md-surface-container-low, var(--md-surface-container));
+  background: var(--md-surface-container);
+  border-radius: var(--md-shape-xl) var(--md-shape-xl) 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transform: translateY(100%);
+  transition: transform .26s cubic-bezier(.2,0,0,1);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 16px);
+}
+.sheet-overlay.open .sheet { transform: translateY(0); }
+
+.sheet-handle {
+  width: 32px; height: 4px; border-radius: 2px;
+  background: var(--md-outline-variant);
+  margin: 12px auto 4px;
+}
+.sheet-head {
+  display: flex; align-items: center;
+  padding: 8px 8px 8px 20px;
+  position: sticky; top: 0;
+  background: var(--md-surface-container);
+  z-index: 2;
+}
+.sheet-title {
+  flex: 1;
+  font-size: var(--fs-title-medium);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-title.done { text-decoration: line-through; opacity: .6; }
+.sheet-body { padding: 4px 20px 8px; }
+
+.sheet-divider { height: 1px; background: var(--md-outline-variant); margin: 14px -20px; }
+
+/* Editor */
+.edit-title {
+  width: 100%;
+  border: none; resize: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: var(--md-font);
+  font-size: 18px; font-weight: 600;
+  padding: 8px 0 12px;
+  outline: none;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.edit-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.edit-row.labels-row { align-items: flex-start; }
+.edit-ico { width: 24px; text-align: center; flex: none; }
+.link-btn {
+  border: none; background: none;
+  color: var(--md-primary);
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  text-align: left;
+  padding: 6px 0;
+  cursor: pointer;
+  flex: 1;
+}
+.edit-select {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  padding: 6px 0;
+  outline: none;
+}
+.quick-dates { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 8px 36px; }
+.quick-dates .chip { min-height: 28px; padding: 4px 12px; font-size: var(--fs-label-small); }
+
+.prio-seg { display: flex; gap: 6px; flex: 1; }
+.prio-seg button {
+  flex: 1;
+  border: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  border-radius: 999px;
+  padding: 7px 4px;
+  font-family: var(--md-font);
+  font-size: var(--fs-label-small);
+  cursor: pointer;
+}
+.prio-seg button.active { font-weight: 700; }
+.prio-seg button.active.p2 { background: var(--md-error-container); color: var(--md-on-error-container); border-color: transparent; }
+.prio-seg button.active.p1 { background: #fef3c7; color: #92400e; border-color: transparent; }
+[data-theme="dark"] .prio-seg button.active.p1 { background: #4a3a10; color: #fcd34d; }
+.prio-seg button.active:not(.p1):not(.p2) { background: var(--md-primary-container); color: var(--md-on-primary-container); border-color: transparent; }
+
+.labels-pick { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; padding: 4px 0; }
+.pill.label.pick {
+  cursor: pointer; border: 1px dashed transparent;
+  opacity: .45;
+}
+.pill.label.pick[data-on="1"] { opacity: 1; border: 1px solid var(--c); }
+
+.subtasks-head {
+  font-size: var(--fs-title-medium);
+  font-weight: 600;
+  padding: 8px 0 6px;
+}
+.sub-row {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 40px;
+}
+.md-check.sm { width: 20px; height: 20px; border-radius: 5px; border-width: 2px; }
+.md-check.sm.on::after { left: 5px; top: 1px; width: 4px; height: 8px; }
+.sub-title { flex: 1; font-size: var(--fs-body-medium); }
+.sub-title.done { text-decoration: line-through; opacity: .55; }
+.icon-btn.sm { width: 36px; height: 36px; }
+.icon-btn.sm svg { width: 18px; height: 18px; }
+.sub-add { display: flex; align-items: center; gap: 8px; }
+.sub-add input, #edDesc {
+  flex: 1;
+  border: none;
+  border-bottom: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  padding: 10px 2px;
+  outline: none;
+  resize: vertical;
+}
+#edDesc { width: 100%; display: block; }
+.sub-add input::placeholder, #edDesc::placeholder, .edit-title::placeholder { color: var(--md-on-surface-variant); opacity: .7; }
+
+.comment {
+  background: var(--md-surface-container-high);
+  border-radius: var(--md-shape-md);
+  padding: 10px 12px;
+  margin: 6px 0;
+  font-size: var(--fs-body-medium);
+}
+.comment-meta { font-size: var(--fs-label-small); color: var(--md-on-surface-variant); margin-top: 4px; }
+
+.sheet-actions {
+  display: flex; gap: 10px; justify-content: flex-end;
+  padding: 18px 0 8px;
+}
+.primary-btn, .danger-btn {
+  border: none;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 44px;
+}
+.primary-btn { background: var(--md-primary); color: var(--md-on-primary); }
+.danger-btn { background: var(--md-error-container); color: var(--md-on-error-container); }
+
+/* Detail-Sheet */
+.detail-check-row {
+  display: flex; align-items: center; gap: 14px;
+  width: 100%;
+  border: none; background: none;
+  color: var(--md-on-surface);
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  padding: 10px 0 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.detail-grid { display: flex; flex-direction: column; gap: 2px; }
+.detail-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 0;
+  font-size: var(--fs-body-medium);
+  flex-wrap: wrap;
+}
+.detail-item.overdue { color: var(--md-error); font-weight: 600; }
+.detail-desc { font-size: var(--fs-body-medium); line-height: 1.5; white-space: pre-wrap; padding: 4px 0; }
+
+/* ---------- Snackbar-Aktion ---------- */
+.snackbar { display: flex; align-items: center; gap: 16px; }
+.snack-action {
+  border: none; background: none;
+  color: var(--md-primary);
+  font-family: var(--md-font);
+  font-size: var(--fs-body-medium);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  flex: none;
+}
+
+/* ---------- Phase-1-Platzhalter raus ---------- */
+.phase-note { display: none; }
