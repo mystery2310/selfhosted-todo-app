@@ -46,6 +46,7 @@
 | 2 | Frontend/UI | 🔄 läuft als HTML-Prototyp (dieses Repo) |
 | 3 | Docker & Deployment | ⏳ |
 | 4 | Polish & Phase 2 | ⏳ |
+| #RustGUI | Rust-Core + native Desktop-GUI (egui) | ✅ Erst-Gerüst in `rust/` (lauffähig unter Linux) |
 
 Reihenfolge: #1 → #4. **Neu:** Langfristig Rust-native GUI (z. B. Tauri) → Struktur ggf. anpassen.
 
@@ -86,6 +87,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 06.12.2026 | Rust-Workspace `rust/` aufgesetzt: todo-core (Datenmodell+SQLite+Tests) + todo-desktop (egui-GUI, Build 20 MB ELF); Details in rust/README.md |
 | 06.12.2026 | Auswahl-Modus-Fix (doppelter Klick-Handler, Persistenz-Bug), README + Repo-Beschreibung auf v0.9.6/v0.9.7, GitHub-Pages-Homepage, docs/PROJECT.md angelegt |
 | 05.12.2026 | v0.9.6: Task-Dialog-Layout (Todoist-Stil), Wiederholungs-Quick-Buttons, Auswahl-Modus, Checkbox/Avatar-Zentrierung, runde Ecken vereinheitlicht |
 | früher | v0.8.x: Demnächst-Ansicht, Board/Labels/Subtasks, v0.9.7-Basis: wiederkehrende Aufgaben + Bulk-Editing |
