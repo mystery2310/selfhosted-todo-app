@@ -490,8 +490,10 @@ impl Store {
         let labels = self.labels()?;
         let privat = lists.iter().find(|l| l.name == "Privat").map(|l| l.id.clone());
         let arbeit = lists.iter().find(|l| l.name == "Arbeit").map(|l| l.id.clone());
-        let zuhause = labels.first().map(|l| l.id.clone());
-        let wichtig = labels.get(1).map(|l| l.id.clone());
+        // Nach Name suchen, nicht nach Reihenfolge (ORDER BY name liefert "Wichtig" zuerst)
+        let find_label = |n: &str| labels.iter().find(|l| l.name == n).map(|l| l.id.clone());
+        let zuhause = find_label("Zuhause");
+        let wichtig = find_label("Wichtig");
         let mk = |title: &str, desc: &str, list: Option<String>, due: Option<String>, prio: i32, done: bool, labels: Vec<String>| Task {
             id: new_id(),
             title: title.into(),
