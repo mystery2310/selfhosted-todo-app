@@ -812,6 +812,8 @@
   .td-check {
     width: 22px; height: 22px; min-width: 22px; border-width: 1.6px;
     margin-top: 6px;
+    /* mittig zwischen Fensterrand und Titel: -4px aus dem Padding, +4px mehr Abstand zum Titel (gap 12 + 4 = 16) */
+    margin-left: -4px; margin-right: 4px;
   }
   .td-check:hover { border-color: var(--accent); }
   .td-check.done { background: var(--accent); border-color: var(--accent); }
@@ -854,12 +856,12 @@
   }
   .comment-item .comment-del:hover { border-color: transparent; color: var(--danger); }
   .comment-item:hover .comment-del { opacity: 1; }
-  /* Gap 4px statt 10px: Eingabefeld startet dann exakt auf der Linie von Titel & Beschreibung (265),
-     der Avatar bleibt am linken Rand auf der Checkbox-Ebene. */
   .comment-input-row { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
   .comment-avatar {
     width: 30px; height: 30px; min-width: 30px; border-radius: 50%; background: var(--accent);
     color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    /* mittig zwischen Fensterrand und Kommentarfeld: -8px aus dem Padding, +8px Abstand zum Feld */
+    margin-left: -8px; margin-right: 8px;
   }
   .comment-input-row input {
     flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg);
