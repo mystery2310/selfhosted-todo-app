@@ -4,21 +4,26 @@ Eine selbstgehostete, datenschutzfreundliche ToDo-Listen-App – ohne Tracking, 
 
 ## 🚀 Status
 
-**Phase 0 – Prototyp** · Das UI-Mockup v0.2 ist als klickbarer HTML-Prototyp verfügbar.
+**Phase 0 – Prototyp** · Der UI-Prototyp ist aktuell bei **v0.9.6/v0.9.7** und als klickbarer HTML-Prototyp vollständig nutzbar (Listenansicht, Board, Kalender, Task-Dialog, Labels, Bulk-Editing).
 
 | Feature | Status |
 |---|---|
-| Tasks anlegen / bearbeiten / löschen | ✅ Prototyp |
-| Listen / Kategorien | ✅ Prototyp |
-| Priorität (Wichtig / Dringend) | ✅ Prototyp |
-| Fälligkeitsdatum (inkl. Überfällig-Markierung) | ✅ Prototyp |
-| Notiz pro Task | ✅ Prototyp |
-| Suche & Filter (Offen / Erledigt / Alle) | ✅ Prototyp |
-| Drag & Drop Sortierung | ✅ Prototyp |
-| Dark Mode | ✅ Prototyp |
-| localStorage-Persistenz | ✅ Prototyp |
-| Single-User-Login | ⏳ Geplant (Backend-Chat) |
-| Multi-User / Tags / Kalender | ⏳ Phase 2 |
+| Tasks anlegen / bearbeiten / löschen | ✅ v0.9.6 |
+| Listen / Projekte (Farben + Symbole, Umbenennen, Duplizieren) | ✅ v0.9.6 |
+| Priorität (Wichtig / Dringend) | ✅ v0.9.6 |
+| Fälligkeitsdatum (inkl. Überfällig-Markierung, Quick-Buttons) | ✅ v0.9.6 |
+| Wiederkehrende Aufgaben (täglich / wöchentlich / monatlich / n-Tage) | ✅ v0.9.7 |
+| Beschreibungen, Unteraufgaben (zähler), Kommentare im Task-Dialog | ✅ v0.9.6 |
+| Labels (farbig, filterbar, im Dialog wählbar) | ✅ v0.9.6 |
+| Bulk-Editing („☑ Auswahl"-Modus, Strg+Klick) | ✅ v0.9.7 |
+| Ansichten: Liste / Board / Kalender (Woche/Monat/Agenda) | ✅ v0.9.6 |
+| Demnächst-Ansicht, „Heute fällig", „Geplant", „Überfällig" | ✅ v0.9.6 |
+| Suche & Filter (Offen / Erledigt / Alle, Prio, Label) | ✅ v0.9.6 |
+| Drag & Drop Sortierung + resizebare Spalten | ✅ v0.9.6 |
+| Dark Mode | ✅ v0.9.6 |
+| localStorage-Persistenz | ✅ v0.9.6 |
+| Single-User-Login | ⏳ Geplant (Backend-Chat #1) |
+| Multi-User / API-Tokens | ⏳ Phase 2 |
 
 ## 🖥️ Prototyp ausprobieren
 
