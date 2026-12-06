@@ -27,20 +27,27 @@ Eine selbstgehostete, datenschutzfreundliche ToDo-Listen-App – ohne Tracking, 
 
 ## 🖥️ Prototyp ausprobieren
 
-1. `todo-prototyp.html` herunterladen oder klonen
-2. Im Browser öffnen – fertig. Kein Server nötig.
+➡️ Live (GitHub Pages): https://mystery2310.github.io/selfhosted-todo-app/todo-prototyp.html
+
+Alternativ lokal:
+1. Repo klonen
+2. `todo-prototyp.html` im Browser öffnen – fertig. Kein Server nötig.
 
 > Daten werden im Browser-localStorage gespeichert.
 
-## 🗺️ Roadmap
+## 🗺️ Roadmap & Projektstatus
+
+Details, Offenes und Arbeitsregeln: **[`docs/PROJECT.md`](docs/PROJECT.md)**
 
 ```
 Chat #0  ✅  Konzept, Datenmodell, API-Spec, Tech-Stack
 Chat #1  ⏳  Backend/API (Node/Express, SQLite, Auth)
-Chat #2  ⏳  Frontend/UI (React + Vite)
+Chat #2  🔄  UI-Prototyp (läuft als HTML-Prototyp, v0.9.6/v0.9.7)
 Chat #3  ⏳  Docker & Deployment
 Chat #4  ⏳  Polish & Phase 2
 ```
+
+> Der HTML-Prototyp ist die aktuell laufende UI-Entwicklungsform (Chat #2).
 
 ## 🔧 Geplanter Tech-Stack (noch nicht final)
 

@@ -1,0 +1,91 @@
+# 📌 Projektdatei: Self-Hosted ToDo App
+
+> **Diese Datei ist der zentrale Projektspeicher.** Jedes Chat-Modul (UI, Backend, Docker …) liest diese Datei zu Beginn und schreibt wichtige Ergebnisse hier wieder ein, damit der Kontext über Chats hinweg erhalten bleibt. (Ersatz für den Knappheitsproblem des Chat-Memory – der Memory ist voll, hier ist Platz.)
+
+> **Arbeitsregeln:**
+> - Änderungen immer **nur lokal** committen, **nie automatisch pushen** – auf explizite Bestätigung des Nutzers warten.
+> - Vor dem Push: `git pull --rebase origin main`.
+> - `export HOME=/home/mystery` vor gh/git-Befehlen.
+> - UI-Tests & Änderungen **headless** verifizieren (chromium headless, `TMPDIR=/tmp/chrometmp`), Computer Use nur für echte Browser-Checks.
+
+---
+
+## 🚀 Aktueller Stand (06.12.2026)
+
+| Bereich | Status |
+|---|---|
+| UI-Prototyp | **v0.9.6/v0.9.7** – alle Features unten, live auf GitHub Pages |
+| Repo | mystery2310/selfhosted-todo-app, Branch `main`, README & Beschreibung aktuell |
+| Backend/API | ⏳ Chat #1 – noch nicht gestartet |
+| Docker/Deployment | ⏳ Chat #3 – geplant |
+
+**Live-Prototyp:** https://mystery2310.github.io/selfhosted-todo-app/todo-prototyp.html
+
+### UI-Features (implementiert im Prototyp)
+- Listen/Projekte mit Farben **und Symbolen** (∅, #, ✓, ★, ❤, ⚡, ☀, 🏠, ✈, 🎯, 📁), Umbenennen, Duplizieren, ⋯-Menü
+- Aufgaben: Titel, Beschreibung, Fälligkeit (inkl. Überfällig, Quick-Buttons Heute/Morgen/+1 Woche), Priorität (Wichtig/Dingend), Wiederholung (täglich/wöchentlich/monatlich/alle n Tage/Wochen, mit Wochentags-Wahl), Unteraufgaben mit Zähler, Kommentare
+- **Labels** farbig, filterbar, im Dialog wählbar, eigener Manage-Dialog
+- **Bulk-Editing:** „☑ Auswahl"-Modus in der Toolbar, Strg/Cmd/Shift-Klick, Bulk-Leiste (Erledigt/Datum/Prio/Löschen)
+- Ansichten: **Liste** (resizebare Spalten, Kopfzeilen-Sortierung), **Board**, **Kalender** (Woche/Monat/Agenda)
+- Smart-Views: Inbox, Alle Aufgaben, Heute fällig, Geplant, Überfällig, Demnächst
+- Suche, Filter (Offen/Erledigt/Alle, Prio, Label), Drag&Drop-Sortierung, Dark Mode
+- Task-Dialog: Todoist-Layout (Checkbox+Titelzeile, Beschreibung, Unteraufgaben, Kommentare links; Meta rechts), Duplizieren/Löschen via ⋯
+
+### Bekannte Haken/Fixes (bereits erledigt, aber Kontext)
+- Auswahl-Modus brauchte **einen einzigen Klick-Handler** in `taskEl()` (zwei Handler toggle­ten sich doppelt → Button wirkte tot)
+- `selection`/`selectMode` sind reiner UI-Zustand, **nicht** in localStorage persistieren
+
+---
+
+## 🗺️ Chat-Aufteilung
+
+| # | Thema | Status |
+|---|---|---|
+| 0 | Konzept, Datenmodell, API-Spec, Tech-Stack | ✅ erledigt |
+| 1 | Backend/API (Node/Express, SQLite, Auth, Tests) | ⏳ nächstes |
+| 2 | Frontend/UI | 🔄 läuft als HTML-Prototyp (dieses Repo) |
+| 3 | Docker & Deployment | ⏳ |
+| 4 | Polish & Phase 2 | ⏳ |
+
+Reihenfolge: #1 → #4. **Neu:** Langfristig Rust-native GUI (z. B. Tauri) → Struktur ggf. anpassen.
+
+---
+
+## 📐 Konzept (Chat #0)
+
+**MVP:** Tasks-CRUD, Listen, Fälligkeit & Priorität, Suche/Filter, Drag&Drop, Single-User-Login.
+**Phase 2:** Multi-User, Tags/Labels, Kalender, API-Tokens, Dark Mode.
+**Kein Scope:** Native Mobile App, Echtzeit-Kollaboration; Anhänge erst später.
+
+### Datenmodell
+```sql
+lists(id, name, sort_order, color, symbol)
+tasks(id, list_id FK, title, description, due_date, priority 0-3, completed, sort_order, timestamps)
+users(id, username, password_hash)
+-- Phase 2: tags, task_tags
+```
+Aktuelle Task-Felder im Prototyp (localStorage): `id, title, desc, listId, due, time, priority(0-2), labels[], subtasks[], comments[], done, order, repeat{every,n,weekdays?}, created`
+
+### REST-API (geplant)
+`/api/auth` · `/api/lists` · `/api/tasks` (Filter: `?list=&q=&due=`, Reorder-Endpoint)
+
+### Tech-Stack (Vorschlag, nicht final)
+React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bcrypt · Docker Compose · **GUI-Ziel: Rust-nativ (Tauri o. ä.)** → Stack-Entscheidung ggf. anpassen, falls der HTML/JS-Prototyp als Basis reicht.
+
+---
+
+## 📝 Offene Punkte / Nächste Schritte
+
+1. **Auswahl-Button-Integration** (UI): Empfehlung = Hover-Checkboxen à la Todoist (kein Modus-Wechsel mehr); Alternativen: Button bleibt + Esc/Bulk-Aktion beenden Modus, ⋯-Menü, nur Tastatur. → Entscheidung offen.
+2. **Chat #1: Backend/API** starten (Express, SQLite, Auth, Tests).
+3. Testaufgabe „Computer-Use-Test liegt im Projekt „test" (vom Nutzer selbst angelegt, ggf. löschen).
+
+---
+
+## 🔄 Änderungslog (Kurzfassung)
+
+| Datum | Änderung |
+|---|---|
+| 06.12.2026 | Auswahl-Modus-Fix (doppelter Klick-Handler, Persistenz-Bug), README + Repo-Beschreibung auf v0.9.6/v0.9.7, GitHub-Pages-Homepage, docs/PROJECT.md angelegt |
+| 05.12.2026 | v0.9.6: Task-Dialog-Layout (Todoist-Stil), Wiederholungs-Quick-Buttons, Auswahl-Modus, Checkbox/Avatar-Zentrierung, runde Ecken vereinheitlicht |
+| früher | v0.8.x: Demnächst-Ansicht, Board/Labels/Subtasks, v0.9.7-Basis: wiederkehrende Aufgaben + Bulk-Editing |
