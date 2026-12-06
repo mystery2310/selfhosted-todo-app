@@ -3304,8 +3304,10 @@ dependencies = [
 name = "todo-desktop"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "eframe",
  "todo-core",
+ "uuid",
 ]
 
 [[package]]
