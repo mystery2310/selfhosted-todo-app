@@ -589,11 +589,8 @@ document.querySelectorAll("[data-view]").forEach(b => {
   b.onclick = () => { state.view = b.dataset.view; state.mode = "list"; save(); render(); };
 });
 
-// Sanitize: alter State mit unbekanntem View → zurück zu „all“
-if (!["all", "today", "overdue", "inbox", "upcoming"].includes(state.view) &&
-    !state.lists.some(l => l.id === state.view)) {
-  state.view = "all";
-}
+// Sanitize des Views passiert inzwischen in initState() (app.js): als
+// Top-Level-Code hier griff er auf `state` zu, bevor es initialisiert war.
 document.querySelectorAll("[data-filter]").forEach(b => {
   b.onclick = () => { state.filter = b.dataset.filter; render(); };
 });
@@ -1116,10 +1113,22 @@ function startApp(persistedJson) {
   initStyledSelects();
   render();
 }
-if (window.todoBackendBoot) {
-  // Tauri: Zustand zuerst aus SQLite laden (async), dann die App starten
-  window.todoBackendBoot(startApp);
-} else {
-  // Browser: synchron aus localStorage
+
+// Die App startet IMMER sofort (localStorage/Seed). Unter Tauri wird der
+// Zustand anschliessend async aus SQLite nachgeladen und die UI gerendert,
+// sobald die Daten da sind - so kann ein hängiger IPC die Bedienung nie
+// blockieren (das war der "v0.8.3, keine Buttons"-Bug).
+function bootApp() {
   startApp(null);
+  if (window.todoBackendLoad) {
+    window.todoBackendLoad(function (json) {
+      initState(json);
+      render();
+    });
+  }
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", bootApp);
+} else {
+  bootApp();
 }

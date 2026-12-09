@@ -190,6 +190,14 @@ function initState(persistedJson) {
   state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
   state.doneCols = state.doneCols || {};
   state.labelFilter = state.labelFilter || "all";
+  // Sanitize: alter/unbekannter State mit unbekanntem View -> zurueck zu "all".
+  // (Muss hierhin und nicht als Top-Level-Code in events.js: dort lief der
+  // Zugriff auf state.view noch vor initState() -> TypeError, der DAMIT alle
+  // Event-Listener + den Boot getoetet hat = "keine Buttons funktionieren")
+  if (!["all", "today", "overdue", "inbox", "upcoming"].includes(state.view) &&
+      !(state.lists || []).some(l => l.id === state.view)) {
+    state.view = "all";
+  }
   // Auswahl & Auswahl-Modus sind UI-Zustand, kein Datenbestand:
   // beim Laden immer frisch starten (sonst bleibt der Modus haften und
   // Klicks öffnen Tasks nicht mehr, sondern wählen sie aus)
