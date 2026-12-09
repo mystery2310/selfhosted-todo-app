@@ -1,0 +1,55 @@
+name: Release
+
+# Baut bei jedem vX.Y.Z-Tag das AppImage und hängt es an die GitHub-Release an.
+# Auslöser: git tag -a v1.2.3 && git push origin v1.2.3
+# (Versionen selbst setzt scripts/bump-version.sh; lokale Builds: scripts/build-appimage.sh)
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # nötig, damit tauri-action die Release anlegen/ergänzen kann
+
+jobs:
+  appimage:
+    name: AppImage (${{ github.ref_name }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # Abhängigkeiten fürs Bunden (WebKitGTK etc.) – siehe Tauri-Doku "Windows/Linux"
+      - name: Systemabhängigkeiten installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            librsvg2-dev \
+            libayatana-appindicator3-dev \
+            patchelf \
+            file
+
+      # Schnelle Logik-Tests, bevor ein Artefakt gebaut wird (todo-core: 6 Tests)
+      - name: Rust-Tests (todo-core)
+        run: cargo test -p todo-core
+        working-directory: src-tauri
+
+      # Baut das AppImage und legt die GitHub-Release an bzw. hängt das
+      # AppImage an eine bereits bestehende Release derselben Version an.
+      - name: AppImage bauen + an Release anhängen
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: src-tauri/crates/tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ github.ref_name }}
+          args: --bundles appimage

@@ -4,7 +4,8 @@
   "version": "0.9.7",
   "identifier": "dev.mystery.todo",
   "build": {
-    "frontendDist": "dist"
+    "frontendDist": "dist",
+    "beforeBuildCommand": "cargo build -p todo-tauri --release"
   },
   "app": {
     "withGlobalTauri": true,

@@ -149,7 +149,8 @@ cargo test                     # core-Tests
 cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 ```
 - **DB-Pfad:** `~/.local/share/todo-rust/tasks.sqlite`. Der App-Zustand liegt als JSON-Blob (`app`) in der DB; `build.rs` kopiert `web/todo-prototyp.html` (+ Assets) nach `dist/` (Tauri `frontendDist`).
-- **Bundling** (AppImage/Deb): Tauri-CLI (`cargo install tauri-cli`) + `cargo tauri build`.
+- **Frischer Klon:** `cargo tauri build` prüft `frontendDist`, **bevor** es cargo startet – `dist/` gibt es dann noch nicht. Deshalb erzeugt `beforeBuildCommand` (tauri.conf.json) vorab `cargo build -p todo-tauri --release`, wodurch `build.rs` `dist/` (neu) erzeugt. Ohne `--locked` (Cargo.lock darf nach einem `bump-version.sh` vorübergehend hinken).
+- **Bundling (AppImage):** `scripts/build-appimage.sh` → `releases/ToDo_<v>_amd64.AppImage`; bei `v*`-Tags automatisch via `.github/workflows/release.yml` (hängt an die GitHub-Release an). Voraussetzung: `cargo install tauri-cli --locked`. Hinweis AppImage-Permissions: gebündelte Dateien müssen für alle lesbar sein (appimagetool erzwingt ≥ 0644) – bei 0600er Dateien im Repo hilft `chmod o+r`.
 
 ### 6.3 `todo-core` (`crates/core/src/lib.rs`) – API-Überblick
 - **Modelle:** `List`, `Label`, `Subtask`, `Repeat`, `Task` (alle `Serialize/Deserialize/Clone`; `Task` hashbt nur über `id`, weil `ord: f64` nicht hashbar ist).
@@ -201,6 +202,7 @@ cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 - **Rust-Tests:** `cd src-tauri && cargo test` – 6 Tests in todo-core (Seed/Toggle, Wiederholung ohne Subtask-Erbe, Monats-Clamping, weekly n=1/n=2, advance-recurring ×2).
 - **Test-Hooks:** `window.__todo` in app.js/mobile.js (State-Zugriff, `advance()`, `repeatT`). nötig weil die CSP kein `eval` zulässt und const/let-Globals keine Window-Properties sind.
 - **Version:** `scripts/bump-version.sh X.Y.Z` setzt alle 5 Stellen (app.js, mobile.js, 2× Cargo.toml, tauri.conf.json) auf einmal; `tests/run.sh` prüft die Gleichheit. Danach: PROJECT.md-Changelog + `git tag -a v<X.Y.Z>`.
+- **AppImage-Build:** Lokal `scripts/build-appimage.sh` (→ `releases/ToDo_<v>_amd64.AppImage`, gitignored); automatisch bei jedem `v*`-Tag via `.github/workflows/release.yml` (GitHub Actions: Rust-Tests → Bundling → Anhängen an die GitHub-Release). Voraussetzung lokal: `cargo install tauri-cli --locked`.
 - **CSP:** Beide Prototypen (Meta-Tag) + `tauri.conf.json` mit `script-src 'self'` (`'unsafe-inline'` nur für Styles, da JS style-Attribute setzt).
 - **Schema-Version:** `SCHEMA_VERSION` + `migrateState()` (app.js) bzw. `state.schema` (mobile.js) als Hook für künftige Shape-Migrationen von localStorage/SQLite-Blob.
 - **Bewusst vertagt:** Blob→strukturierte SQLite-Persistenz in der Tauri-App (todo-core-Tabellen werden von der App noch nicht genutzt – nur der `app`-Blob). Sinnvoll erst **vor Chat #1 (Backend)**, weil dann das Datenmodell feststeht (prio 0-2 im UI vs. 0-3 im Schema-Entwurf, users/tags).

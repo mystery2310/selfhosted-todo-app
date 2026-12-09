@@ -52,14 +52,17 @@ todo-app/
 │                 # + gemeinsame Kernlogik (shared.js)
 ├── src-tauri/    # Tauri-Desktop-App (Cargo-Workspace: todo-core + todo-tauri)
 ├── tests/        # Headless-Regressionstests (bash tests/run.sh)
-├── scripts/      # Release-Helfer (bump-version.sh)
+├── scripts/      # Release-Helfer (bump-version.sh, build-appimage.sh)
+├── .github/workflows/  # CI: bei v*-Tags automatisch AppImage-Build + GitHub-Release
 ├── docs/         # PROJECT.md (Projektspeicher) · ARCHITEKTUR.md
 └── index.html    # GitHub-Pages-Redirect auf web/
 ```
 
 Die **Tauri-App** (`src-tauri/`) bettet dieselbe Desktop-Web-UI in ein natives Fenster (WebView)
 und persistent den Zustand über eine IPC-Brücke in SQLite (`todo-core`).
-Bauen: `cd src-tauri && cargo build --release` – Bundling (AppImage/Deb) mit `cargo install tauri-cli` + `cargo tauri build`.
+Bauen: `cd src-tauri && cargo build --release` – Bundling (AppImage) mit `scripts/build-appimage.sh`
+(voraus: `cargo install tauri-cli --locked`). Bei jedem `v*`-Tag baut GitHub Actions automatisch
+ein AppImage und hängt es an die GitHub-Release an (`.github/workflows/release.yml`).
 Der alte egui-Crate wurde mit v0.9.7 entfernt.
 
 ## ✅ Tests

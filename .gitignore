@@ -1,3 +1,6 @@
 
 # Tauri: generiertes Frontend-Dist (wird von build.rs aus web/ kopiert)
 src-tauri/crates/tauri/dist/
+
+# Lokale Build-Artefakte (AppImage etc.) – CI hängt sie an GitHub-Releases an
+releases/
