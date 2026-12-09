@@ -20,7 +20,21 @@ const dayDiff = (a, b) => Math.round((parseISO(a) - parseISO(b)) / 86400000);
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dueShort = (iso) => { const d = parseISO(iso); return d.toLocaleDateString("de-DE", { day: "numeric", month: "short" }); };
 const prioMeta = (p) => ({ 2: { t: "Dringend", c: "p2" }, 1: { t: "Wichtig", c: "p1" } }[p] || null);
-const repeatT = (r) => r === "daily" ? "Täglich" : r === "weekly" ? "Wöchentlich" : r === "monthly" ? "Monatlich" : (r && r.n) ? "Alle " + r.n + " Tage" : "";
+const M_DAYS_SHORT = ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."];
+// Wiederholung wie Desktop: { every: "daily"|"weekly"|"monthly", n, weekdays? };
+// Strings ("daily"…) und Alt-Form { n } bleiben abwärtskompatibel.
+const repeatT = (r) => {
+  if (!r) return "";
+  const rep = typeof r === "string" ? { every: r, n: 1 } : (r.every ? r : { every: "daily", n: r.n || 1 });
+  const n = Math.max(1, rep.n || 1);
+  const base = { daily: "Täglich", weekly: "Wöchentlich", monthly: "Monatlich" }[rep.every];
+  if (!base) return "";
+  let s = n <= 1 ? base : "Alle " + n + " " + (rep.every === "weekly" ? "Wochen" : rep.every === "monthly" ? "Monate" : "Tage");
+  if (rep.every === "weekly" && rep.weekdays && rep.weekdays.length) {
+    s += " – " + rep.weekdays.slice().sort((a, b) => a - b).map(d => M_DAYS_SHORT[d] || "?").join(", ");
+  }
+  return s;
+};
 
 /* ---------- Demo-Daten (Phase 5: angereichert) ---------- */
 function seedState() {
@@ -63,7 +77,6 @@ const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 let query = "";
 let selection = new Set();     // IDs im Bulk-Auswahlmodus
 let selectMode = false;
-let stack = [];                // Sheet-Navigations-Historie
 
 /* ---------- Ripple (MD3) ---------- */
 document.addEventListener("pointerdown", (e) => {
@@ -94,6 +107,39 @@ function showSnackbar(text, actionLabel, actionFn) {
 }
 function hideSnack() { $("#snackbar").classList.remove("show"); }
 
+/* ---------- App-Dialog (MD3) – ersetzt native confirm()/prompt() ---------- */
+function appDialog(opts = {}) {
+  return new Promise(resolve => {
+    const ov = document.createElement("div");
+    ov.className = "app-dialog-overlay";
+    ov.innerHTML = `
+      <div class="app-dialog" role="dialog" aria-modal="true">
+        <div class="app-dialog-title">${escapeHtml(opts.title || "")}</div>
+        ${opts.text ? `<div class="app-dialog-text">${escapeHtml(opts.text)}</div>` : ""}
+        ${opts.input ? `<input class="app-dialog-input" type="${opts.input.type || "text"}" value="${escapeHtml(opts.input.value ?? "")}">` : ""}
+        <div class="app-dialog-actions">
+          <button type="button" class="dialog-btn" data-dlg="cancel">${escapeHtml(opts.cancelLabel || "Abbrechen")}</button>
+          <button type="button" class="dialog-btn${opts.danger ? " danger" : ""}" data-dlg="ok">${escapeHtml(opts.confirmLabel || "OK")}</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add("open"));
+    const inp = ov.querySelector(".app-dialog-input");
+    const close = v => {
+      document.removeEventListener("keydown", onKey);
+      ov.classList.remove("open");
+      setTimeout(() => ov.remove(), 200);
+      resolve(v);
+    };
+    const onKey = e => { if (e.key === "Escape") close(null); };
+    document.addEventListener("keydown", onKey);
+    ov.querySelector('[data-dlg="cancel"]').addEventListener("click", () => close(null));
+    ov.querySelector('[data-dlg="ok"]').addEventListener("click", () => close(inp ? inp.value : true));
+    ov.addEventListener("click", e => { if (e.target === ov) close(null); });
+    if (inp) { inp.focus(); inp.select?.(); inp.addEventListener("keydown", e => { if (e.key === "Enter") close(inp.value); }); }
+  });
+}
+
 /* ---------- Theme ---------- */
 function applyTheme() {
   document.body.dataset.theme = state.theme || "light";
@@ -123,14 +169,12 @@ function openSheet(html, opts = {}) {
   sh.innerHTML = html;
   ov.hidden = false;
   requestAnimationFrame(() => { ov.classList.add("open"); sh.scrollTop = 0; });
-  stack.push({ html, opts });
   document.body.style.overflow = "hidden";
 }
 function closeSheet() {
   const ov = $("#sheetOverlay");
   ov.classList.remove("open");
   setTimeout(() => { ov.hidden = true; $("#sheet").innerHTML = ""; }, 260);
-  stack = [];
   document.body.style.overflow = "";
 }
 $("#sheetOverlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeSheet(); });
@@ -141,7 +185,8 @@ function listById(id) { return state.lists.find(l => l.id === id); }
 function labelById(id) { return state.labels.find(l => l.id === id); }
 
 function filteredTasks() {
-  let ts = state.tasks.filter(t => !t.done || state.filter !== "open");
+  let ts = state.tasks.filter(t =>
+    state.filter === "done" ? t.done : state.filter === "all" ? true : !t.done);
   if (query) ts = ts.filter(t => (t.title + " " + (t.desc || "")).toLowerCase().includes(query));
   if (state.prioFilter !== "all") ts = ts.filter(t => t.priority === Number(state.prioFilter));
   if (state.labelFilter !== "all") ts = ts.filter(t => (t.labels || []).includes(state.labelFilter));
@@ -153,18 +198,52 @@ function filteredTasks() {
   return arr;
 }
 
+// Wie Desktop (app.js nextDueDate): String-Repeat ("daily"…) und Alt-Form { n } normalisieren,
+// Wochentage + Monats-Overflow (31.1. + 1 Monat → letzter Feb-Tag) korrekt behandeln.
+function nextDueDate(oldDueIso, rep) {
+  if (!rep) return null;
+  const r = typeof rep === "string" ? { every: rep, n: 1 } : (rep.every ? rep : { every: "daily", n: rep.n || 1 });
+  const base = parseISO(oldDueIso || todayStr());
+  const n = Math.max(1, r.n || 1);
+  let d;
+  if (r.every === "daily") d = addDays(base, n);
+  else if (r.every === "weekly") {
+    d = addDays(base, 7 * n);
+    if (r.weekdays && r.weekdays.length) {
+      let tries = 0; // nächster passender Wochentag, streng nach dem alten Datum
+      while (!r.weekdays.includes(d.getDay()) && tries < 40) { d = addDays(d, 1); tries++; }
+    }
+  } else {
+    // monatlich: gleicher Tag im n-ten Monat (31.1. + 1 Monat → letzter Feb-Tag)
+    d = new Date(base.getFullYear(), base.getMonth() + n, base.getDate());
+    if (d.getDate() !== base.getDate()) d = new Date(base.getFullYear(), base.getMonth() + n + 1, 0);
+  }
+  return fmtLocal(d);
+}
+
+// Abhaken wie Desktop: normale Aufgabe => done; wiederholende => neue Instanz + Undo.
 function toggleDone(id) {
   const t = findTask(id); if (!t) return;
-  t.done = !t.done;
-  if (t.done && t.repeat) {
-    const r = t.repeat;
-    const step = r === "daily" ? 1 : r === "weekly" ? 7 : r === "monthly" ? 30 : (r.n || 1);
-    const base = t.due ? parseISO(t.due) : new Date();
-    const next = r === "monthly" ? new Date(base.setMonth(base.getMonth() + 1)) : addDays(base, step);
-    t.due = fmtLocal(next); t.done = false;
-    showSnackbar("🔁 Nächste Wiederholung: " + dueShort(t.due));
-    save(); render(); return;
+  if (t.done) { t.done = false; save(); render(); return; }
+  if (t.repeat) {
+    const copy = JSON.parse(JSON.stringify(t));
+    copy.id = uid();
+    copy.due = nextDueDate(t.due, t.repeat) || t.due;
+    copy.done = false;
+    copy.order = (t.order ?? 0) - 0.5; // direkt vor die alte Aufgabe
+    copy.subtasks = [];
+    copy.comments = [];
+    t.done = true;
+    state.tasks.push(copy);
+    save(); render();
+    showSnackbar("🔁 Wiederholung: nächste Instanz erzeugt ✓", "Rückgängig", () => {
+      state.tasks = state.tasks.filter(x => x.id !== copy.id);
+      t.done = false;
+      save(); render();
+    });
+    return;
   }
+  t.done = true;
   save(); render();
 }
 
@@ -308,9 +387,16 @@ function emptyState(icon, text) {
 function renderToday() {
   const t = todayStr();
   const all = filteredTasks();
+  // Filter "Erledigt": nur erledigte Tasks, ohne die offenen Abschnitte
+  if (state.filter === "done") {
+    const done = all.filter(x => x.done);
+    return done.length
+      ? `<div class="section-header">Erledigt</div>${done.map(taskCardHTML).join("")}`
+      : emptyState("✅", "Nichts erledigt.");
+  }
   const overdue = all.filter(x => x.due && x.due < t && !x.done);
   const today = all.filter(x => x.due === t && !x.done);
-  const nodate = all.filter(x => !x.due && !x.done && x.listId === null && state.filter !== "done");
+  const nodate = all.filter(x => !x.due && !x.done && x.listId === null);
   const done = all.filter(x => x.done);
   const showDone = state.filter !== "open";
   return `
@@ -407,8 +493,14 @@ function render() {
   c.querySelector("#newProjBtn")?.addEventListener("click", () => openEditSheet(null));
   c.querySelector("[data-addtolist]")?.addEventListener("click", (e) => openEditSheet(null, { listId: e.currentTarget.dataset.addtolist }));
   c.querySelector("#moreTheme")?.addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; save(); applyTheme(); render(); });
-  c.querySelector("#moreReset")?.addEventListener("click", () => {
-    if (!confirm("Demo-Daten wirklich zurücksetzen?")) return;
+  c.querySelector("#moreReset")?.addEventListener("click", async () => {
+    const ok = await appDialog({
+      title: "Demo-Daten zurücksetzen?",
+      text: "Alle lokal gespeicherten Daten werden gelöscht und die App neu geladen.",
+      confirmLabel: "Zurücksetzen",
+      danger: true,
+    });
+    if (!ok) return;
     localStorage.removeItem(STORAGE_KEY);
     location.reload();
   });
@@ -579,14 +671,19 @@ function openEditSheet(task, preset = {}) {
     refreshDue();
   }));
 
-  sh.querySelector("#edRepeat").addEventListener("click", () => {
+  sh.querySelector("#edRepeat").addEventListener("click", async () => {
     const cur = copy.repeat;
     const seq = [null, "daily", "weekly", "monthly", "every"];
-    const key = (cur && cur.n) ? "every" : (cur || null);
+    const key = (cur && typeof cur === "object") ? "every" : (cur || null);
     const next = seq[(seq.indexOf(key) + 1) % seq.length];
     if (next === "every") {
-      const n = Number(prompt("Alle wie viele Tage wiederholen?", "3")) || 3;
-      copy.repeat = { n };
+      const res = await appDialog({
+        title: "Wiederholung",
+        text: "Alle wie viele Tage wiederholen?",
+        input: { type: "number", value: "3" },
+      });
+      if (res === null) return; // abgebrochen: nichts ändern
+      copy.repeat = { every: "daily", n: Math.max(1, parseInt(res, 10) || 3) };
     } else copy.repeat = next;
     sh.querySelector("#edRepeat").textContent = repeatT(copy.repeat) || "Keine Wiederholung";
   });
