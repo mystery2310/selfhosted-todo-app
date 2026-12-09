@@ -10,11 +10,11 @@
 
 ---
 
-## 🚀 Aktueller Stand (06.12.2026)
+## 🚀 Aktueller Stand (09.12.2026)
 
 | Bereich | Status |
 |---|---|
-| UI-Prototyp | **v0.9.6/v0.9.7** – alle Features unten, live auf GitHub Pages |
+| UI-Prototyp | **v0.9.7** – Fix-Release (Fehlerübersicht 09.12.), alle Features unten, live auf GitHub Pages |
 | Repo | mystery2310/selfhosted-todo-app, Branch `main`, README & Beschreibung aktuell |
 | Backend/API | ⏳ Chat #1 – noch nicht gestartet |
 | Docker/Deployment | ⏳ Chat #3 – geplant |
@@ -87,6 +87,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 09.12.2026 | v0.9.7: Fix-Release – Quick-Add (Wochentage-Off-by-one, Uhrzeit-Padding, Prio-Clamp 0–2), „Geplant" = Todoist-Modell (datiert, heute+Zukunft; Ansicht = Zählung), Kalender-Erledigt-Toggle (1 Klick), Bulk-Undos (Datum/Prio/Wiederholung-Kopie entfernen), Mobile: „Erledigt"-Filter + Desktop-Wiederholungsmodell (neue Instanz + Undo, Monats-Overflow) + App-Dialoge statt confirm()/prompt(); Dead Code (quickAdd, Sheet-Stack) entfernt |
 | 06.12.2026 | Rust-Workspace `rust/` aufgesetzt: todo-core (Datenmodell+SQLite+Tests) + todo-desktop (egui-GUI, Build 20 MB ELF); Details in rust/README.md |
 | 06.12.2026 | Auswahl-Modus-Fix (doppelter Klick-Handler, Persistenz-Bug), README + Repo-Beschreibung auf v0.9.6/v0.9.7, GitHub-Pages-Homepage, docs/PROJECT.md angelegt |
 | 05.12.2026 | v0.9.6: Task-Dialog-Layout (Todoist-Stil), Wiederholungs-Quick-Buttons, Auswahl-Modus, Checkbox/Avatar-Zentrierung, runde Ecken vereinheitlicht |
