@@ -3,16 +3,8 @@ const STORAGE_KEY = "todo-prototyp-v1";
 
 window.APP_VERSION = "v0.9.7";
 
-function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-
-// ---------- Datum-Helper (lokal, kein UTC-Versatz) ----------
-function fmtLocal(d) {
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-}
-function todayStr() { return fmtLocal(new Date()); }
-function parseISO(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
-function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
-function startOfWeek(d) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+// uid, fmtLocal, todayStr, parseISO, addDays, startOfWeek: siehe shared.js
+// (wird vor app.js geladen – gemeinsame Kernlogik mit mobile.js).
 // Lesbares Datum für die Anzeige: „Heute“, „Morgen“, Wochentag, sonst „5. Dez.“ (+ Uhrzeit falls vorhanden)
 function humanDue(iso, task) {
   const base = humanDueBase(iso);
@@ -29,24 +21,9 @@ function humanDueBase(iso) {
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.getDate() + ". " + MONTH_SHORT[d.getMonth()] + (sameYear ? "" : " " + d.getFullYear());
 }
-const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-
 // ---------- Wiederkehrende Aufgaben (Repeat) ----------
 // repeat = { every: "daily"|"weekly"|"monthly", n: 1, weekdays?: [0..6] }
-const REPEAT_UNIT = { daily: "Tag", weekly: "Woche", monthly: "Monat" };
-function repeatLabel(rep) {
-  if (!rep) return "";
-  const n = rep.n || 1;
-  const unit = REPEAT_UNIT[rep.every] || "Tag";
-  let s;
-  if (n <= 1) s = { daily: "Täglich", weekly: "Wöchentlich", monthly: "Monatlich" }[rep.every];
-  else s = "Alle " + n + " " + (unit === "Tag" ? "Tage" : unit + "n");
-  if (rep.every === "weekly" && rep.weekdays && rep.weekdays.length) {
-    const names = rep.weekdays.slice().sort((a, b) => a - b).map(d => FULL_DAYS[d].slice(0, 2) + ".");
-    s += " – " + names.join(", ");
-  }
-  return s;
-}
+// normalizeRepeat, repeatLabel, nextDueDate, advanceRecurringTasks: siehe shared.js
 // Wiederholungs-Icon: kreisender Pfeil als Inline-SVG im App-Design
 // (statt Emoji – currentColor, damit es sich an Dark Mode & erledigte Tasks anpasst)
 function repeatIcon() {
@@ -76,43 +53,6 @@ function repeatIcon() {
 }
 
 // Naechste Faelligkeit nach einer erledigten Wiederholung (aus dem alten Datum)
-function nextDueDate(oldDueIso, rep) {
-  if (!rep) return null;
-  const base = parseISO(oldDueIso || todayStr());
-  const n = Math.max(1, rep.n || 1);
-  let d;
-  if (rep.every === "daily") d = addDays(base, n);
-  else if (rep.every === "weekly") {
-    d = addDays(base, 7 * n);
-    if (rep.weekdays && rep.weekdays.length) {
-      let tries = 0; // naechster passender Wochentag, streng nach dem alten Datum
-      // weekdays enthaelt JS-Indizes wie getDay() (So=0, Mo=1, …)
-      while (!rep.weekdays.includes(d.getDay()) && tries < 40) { d = addDays(d, 1); tries++; }
-    }
-  } else {
-    // monatlich: gleicher Tag im n-ten Monat (31.1. + 1 Monat => letzter Feb-Tag o.ae.)
-    d = new Date(base.getFullYear(), base.getMonth() + n, base.getDate());
-    if (d.getDate() !== base.getDate()) d = new Date(base.getFullYear(), base.getMonth() + n + 1, 0);
-  }
-  return fmtLocal(d);
-}
-// Einmalig beim App-Start: ueberfaellige Wiederholer "nachziehen" (wie Todoist)
-function advanceRecurringTasks() {
-  const today = todayStr();
-  let changed = false;
-  state.tasks.forEach(t => {
-    if (!t.repeat || !t.due || t.done || t.due >= today) return;
-    let guard = 0;
-    while (t.repeat && t.due < today && guard++ < 366) {
-      const nd = nextDueDate(t.due, t.repeat);
-      // Nur nachziehen, wenn das naechste Datum noch in der Vergangenheit liegt;
-      // liegt es schon auf heute/zukuenftig, ist die Wiederholung erfuellt.
-      if (nd && nd < today) t.due = nd; else break;
-    }
-    if (t.due >= today) changed = true;
-  });
-  if (changed) save();
-}
 // Abhaken: normale Aufgabe => done; wiederholende => naechste Instanz entsteht
 function toggleTask(task) {
   let copy = null; // bei Wiederholern: neu erzeugte Instanz – als Rückgabe für Undos (z. B. Bulk-Erledigt)
@@ -141,11 +81,7 @@ function toggleTask(task) {
   }
   save(); render();
 }
-const FULL_DAYS = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
-const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni",
-  "Juli", "August", "September", "Oktober", "November", "Dezember"];
-const MONTH_SHORT = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni",
-  "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez."];
+// FULL_DAYS/MONTH_NAMES/MONTH_SHORT: siehe shared.js
 
 function seedState() {
   const t = todayStr();
@@ -170,6 +106,16 @@ function seedState() {
   return { lists, tasks, labels, view: "all", filter: "open", mode: "list", calView: "week", calAnchor: t, sort: "manual", prioFilter: "all", labelFilter: "all" };
 }
 
+const SCHEMA_VERSION = 1;
+// Migrations-Hook für künftige Shape-Änderungen des Stored State
+// (localStorage unter Tauri + SQLite-Blob). Aktuell: nur Versionsstempel.
+function migrateState(s) {
+  if (!s || typeof s !== "object") return s;
+  // Platz für künftig, z. B.: if (s.schema < 2) { /* ... */ }
+  s.schema = SCHEMA_VERSION;
+  return s;
+}
+
 let state;
 function initState(persistedJson) {
   try {
@@ -178,6 +124,7 @@ function initState(persistedJson) {
       || JSON.parse(localStorage.getItem(STORAGE_KEY))
       || seedState();
   } catch { state = seedState(); }
+  state = migrateState(state);
   state.mode = state.mode || "list";
   state.calView = state.calView || "week";
   state.calAnchor = state.calAnchor || todayStr();
@@ -206,7 +153,7 @@ function initState(persistedJson) {
   state.selectMode = false;
 
   // Wiederholer: überfällige Instanzen beim Start auf das nächste Datum ziehen
-  if (state.tasks) advanceRecurringTasks();
+  if (state.tasks) advanceRecurringTasks(state, save);
 }
 
 function save() {
@@ -1376,3 +1323,12 @@ function taskEl(task) {
   });
   return el;
 }
+
+// ---------- Test-/Debug-Haken ----------
+// Wird von tests/headless.html benutzt (die Seiten-CSP erlaubt kein eval, und
+// const/let-Globals sind keine Window-Properties). Produktions-Logik hängt
+// nicht an diesem Objekt.
+window.__todo = {
+  get state() { return state; },
+  advance: () => advanceRecurringTasks(state, save),
+};

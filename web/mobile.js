@@ -9,32 +9,17 @@ window.APP_VERSION = "v0.9.7";
 const STORAGE_KEY = "todo-mobile-v1";
 
 /* ---------- helpers ---------- */
+/* uid/fmtLocal/addDays/todayStr/parseISO + Repeat-Logik: siehe shared.js */
 const $ = (sel) => document.querySelector(sel);
-const uid = () => Math.random().toString(36).slice(2, 10);
-const fmtLocal = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const todayStr = () => fmtLocal(new Date());
-const parseISO = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const dayDiff = (a, b) => Math.round((parseISO(a) - parseISO(b)) / 86400000);
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dueShort = (iso) => { const d = parseISO(iso); return d.toLocaleDateString("de-DE", { day: "numeric", month: "short" }); };
 const prioMeta = (p) => ({ 2: { t: "Dringend", c: "p2" }, 1: { t: "Wichtig", c: "p1" } }[p] || null);
-const M_DAYS_SHORT = ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."];
-// Wiederholung wie Desktop: { every: "daily"|"weekly"|"monthly", n, weekdays? };
-// Strings ("daily"…) und Alt-Form { n } bleiben abwärtskompatibel.
-const repeatT = (r) => {
-  if (!r) return "";
-  const rep = typeof r === "string" ? { every: r, n: 1 } : (r.every ? r : { every: "daily", n: r.n || 1 });
-  const n = Math.max(1, rep.n || 1);
-  const base = { daily: "Täglich", weekly: "Wöchentlich", monthly: "Monatlich" }[rep.every];
-  if (!base) return "";
-  let s = n <= 1 ? base : "Alle " + n + " " + (rep.every === "weekly" ? "Wochen" : rep.every === "monthly" ? "Monate" : "Tage");
-  if (rep.every === "weekly" && rep.weekdays && rep.weekdays.length) {
-    s += " – " + rep.weekdays.slice().sort((a, b) => a - b).map(d => M_DAYS_SHORT[d] || "?").join(", ");
-  }
-  return s;
-};
+// Wiederholung wie Desktop – Label + Nächstes-Datum kommen aus shared.js
+// (Single Source of Truth). repeatT bleibt als kurze Alias für die Mobile-UI.
+// Strings ("daily"…), Alt-Form { n } und Objekte werden abwärtskompatibel
+// via normalizeRepeat behandelt.
+const repeatT = (r) => repeatLabel(r);
 
 /* ---------- Demo-Daten (Phase 5: angereichert) ---------- */
 function seedState() {
@@ -71,7 +56,10 @@ state.filter = state.filter || "open";
 state.sort = state.sort || "manual";
 state.prioFilter = state.prioFilter || "all";
 state.labelFilter = state.labelFilter || "all";
+state.schema = state.schema || 1; // Schema-Version für künftige Migrationen (analog app.js)
 const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+// Überfällige Wiederholer beim Laden nachziehen (Semantik wie Desktop – shared.js).
+advanceRecurringTasks(state, save);
 
 /* ---------- Session-Zustand (nicht persistiert) ---------- */
 let query = "";
@@ -198,28 +186,8 @@ function filteredTasks() {
   return arr;
 }
 
-// Wie Desktop (app.js nextDueDate): String-Repeat ("daily"…) und Alt-Form { n } normalisieren,
-// Wochentage + Monats-Overflow (31.1. + 1 Monat → letzter Feb-Tag) korrekt behandeln.
-function nextDueDate(oldDueIso, rep) {
-  if (!rep) return null;
-  const r = typeof rep === "string" ? { every: rep, n: 1 } : (rep.every ? rep : { every: "daily", n: rep.n || 1 });
-  const base = parseISO(oldDueIso || todayStr());
-  const n = Math.max(1, r.n || 1);
-  let d;
-  if (r.every === "daily") d = addDays(base, n);
-  else if (r.every === "weekly") {
-    d = addDays(base, 7 * n);
-    if (r.weekdays && r.weekdays.length) {
-      let tries = 0; // nächster passender Wochentag, streng nach dem alten Datum
-      while (!r.weekdays.includes(d.getDay()) && tries < 40) { d = addDays(d, 1); tries++; }
-    }
-  } else {
-    // monatlich: gleicher Tag im n-ten Monat (31.1. + 1 Monat → letzter Feb-Tag)
-    d = new Date(base.getFullYear(), base.getMonth() + n, base.getDate());
-    if (d.getDate() !== base.getDate()) d = new Date(base.getFullYear(), base.getMonth() + n + 1, 0);
-  }
-  return fmtLocal(d);
-}
+// nextDueDate: kommt aus shared.js – normalisiert String-Repeat ("daily"…) und
+// Alt-Form { n }, behandelt Wochentage + Monats-Overflow (31.1. + 1 Monat → letzter Feb-Tag).
 
 // Abhaken wie Desktop: normale Aufgabe => done; wiederholende => neue Instanz + Undo.
 function toggleDone(id) {
@@ -855,3 +823,12 @@ window.addEventListener("resize", () => updateSelectBar());
 const activeNav = document.querySelector(`.nav-item[data-nav="${(state.view || "today").split(":")[0]}"]`);
 if (activeNav) document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b === activeNav));
 render();
+
+// ---------- Test-/Debug-Haken ----------
+// Wird von tests/headless.html benutzt (siehe Kommentar in app.js).
+// Produktions-Logik hängt nicht an diesem Objekt.
+window.__todo = {
+  get state() { return state; },
+  advance: () => advanceRecurringTasks(state, save),
+  repeatT,
+};
