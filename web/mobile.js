@@ -5,7 +5,7 @@
    ============================================================ */
 "use strict";
 
-window.APP_VERSION = "m-v1.0";
+window.APP_VERSION = "v0.9.7";
 const STORAGE_KEY = "todo-mobile-v1";
 
 /* ---------- helpers ---------- */

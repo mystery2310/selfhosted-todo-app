@@ -2,7 +2,7 @@
 
 > **Technische Referenz für KI-Coding-Tools (opencode etc.) und Entwickler.**
 > Lies dieses File **zusammen mit `docs/PROJECT.md`** (Projektgeschichte, Konzept, Arbeitsregeln).
-> Stand: 2026-12-08 · Sprache des Projekts: Deutsch · Alle Code-Kommentare: Deutsch.
+> Stand: 2026-12-09 · Sprache des Projekts: Deutsch · Alle Code-Kommentare: Deutsch.
 
 ---
 
@@ -11,15 +11,15 @@
 | Fact | Wert |
 |---|---|
 | GitHub-Repo | `https://github.com/mystery2310/selfhosted-todo-app.git` (Branch `main`) |
-| Arbeitskopie | **Dieser Ordner** (`sandbox/todo-app`) – HIER arbeiten |
-| Letzter lokaler Commit | `70f9d2f` – "v0.11: Quick-Add mit Shortcut-Parsing, Drag&Drop-Sortierung (egui_dnd), Kalender-Ansicht" |
-| Nicht gepusht | Kompletter v0.9.7-Stand, Mobile-Prototyp (`ed4f8b5`), ganzer Rust-Workspace (17 Dateien, ~9000 Zeilen vs. `origin/main`) |
+| Arbeitskopie | **Dieser Ordner** (`~/Projekte/todo-app`, verschoben am 09.12.2026 von `…/sandbox/todo-app`) – HIER arbeiten |
+| Letzter lokaler Commit | v0.9.7-Stand (Umbruch `web/` + `src-tauri/`, egui-Crate entfernt) – Details in `git log` |
+| Nicht gepusht | Kompletter v0.9.7-Stand inkl. Umbruch vs. `origin/main` – bleibt lokal bis zur expliziten Bestätigung |
 
 **Harte Regeln für jeden Agenten:**
 1. **NIEMALS automatisch pushen.** Änderungen bleiben lokal, bis der Nutzer es explizit bestätigt.
 2. Vor `git`/`gh`-Befehlen: `export HOME=/home/mystery`.
 3. Ergebnisse/Meilensteine in `docs/PROJECT.md` nachschreiben (zentraler Gedächtnisspeicher über Chats hinweg), technische Architektur hier.
-4. UI-Test: `python3 -m http.server 8788` in diesem Ordner starten, Nutzer öffnet `http://localhost:8788/todo-prototyp.html` selbst. Fallback: Headless-Chromium mit `TMPDIR=/tmp/chrometmp`.
+4. UI-Test: `python3 -m http.server 8788` in diesem Ordner starten, Nutzer öffnet `http://localhost:8788/web/todo-prototyp.html` selbst. Fallback: Headless-Chromium mit `TMPDIR=/tmp/chrometmp`.
 5. Antwortkultur: Deutsch, knochentrocken-freundlich, keine Überraschungs-Commits.
 
 ---
@@ -28,12 +28,12 @@
 
 | # | Baustein | Dateien | Stack | Status |
 |---|---|---|---|---|
-| 1 | **Desktop-Web-Prototyp** | `todo-prototyp.html`, `app.js` (~1360 Z.), `events.js` (~1115 Z.), `app.css` | Vanilla JS, kein Build, localStorage | Reifer Stand, Feature-Referenz |
-| 2 | **Mobile-Web-Prototyp** | `mobile-prototyp.html`, `mobile.js` (~760 Z.), `mobile.css` | Vanilla JS, Material Design 3, eigene Storage-Key | v0.1 (`m-v1.0`), Review offen |
-| 3 | **Rust-Desktop-App** | `rust/` (Cargo-Workspace) | Rust, eframe/egui 0.38, egui_dnd, rusqlite (bundled), chrono | v0.11, funktionsfähig, Lücken s. §6.5 |
+| 1 | **Desktop-Web-Prototyp** | `web/todo-prototyp.html`, `web/app.js` (~1380 Z.), `web/events.js` (~1130 Z.), `web/app.css` | Vanilla JS, kein Build, localStorage | v0.9.7, reifer Stand, Feature-Referenz |
+| 2 | **Mobile-Web-Prototyp** | `web/mobile-prototyp.html`, `web/mobile.js` (~780 Z.), `web/mobile.css` | Vanilla JS, Material Design 3, eigener Storage-Key | v0.9.7 |
+| 3 | **Tauri-Desktop-App** | `src-tauri/` (Cargo-Workspace: `crates/core` + `crates/tauri`) | Rust, Tauri 2 (WebView), rusqlite (bundled) | v0.9.7, funktionsfähig |
 
-Die Web-Prototypen sind die **Design- und Feature-Referenz**: Die Rust-App ist deren nativer Nachbau.
-Zusätzlich im Repo: `docs/PROJECT.md`, `README.md`, `_zoomtb.html` (nicht referenzierte Hilfsdatei – Aufräum-Kandidat).
+Die Web-Prototypen sind die **Design- und Feature-Referenz**: Die Tauri-App bettet die Desktop-Web-UI direkt ein (WebView) und persistent den Zustand über eine IPC-Brücke in SQLite.
+Zusätzlich im Repo: `docs/PROJECT.md`, `docs/ARCHITEKTUR.md`, `README.md`, `index.html` (Pages-Redirect auf `web/`).
 
 ---
 
@@ -120,29 +120,32 @@ Editor auf/zu (`editingId`), Quick-Add-Parsing + Hints, Bulk-Aktionen, Kommentar
 
 ---
 
-## 6. Rust-Desktop-App (`rust/` – Cargo-Workspace)
+## 6. Tauri-Desktop-App (`src-tauri/` – Cargo-Workspace)
 
 ### 6.1 Struktur & Dependencies
 ```
-rust/
-├── Cargo.toml            # Workspace
+src-tauri/
+├── Cargo.toml            # Workspace (Member: crates/core, crates/tauri)
 ├── crates/core/          # todo-core (lib)
 │   └── src/lib.rs        #   Modelle, Datums-Helfer, SQLite-Store, Tests
-└── crates/desktop/       # todo-desktop (bin)
-    └── src/main.rs       #   egui/eframe-App (~1780 Zeilen)
+└── crates/tauri/         # todo-tauri (bin)
+    ├── build.rs          #   kopiert web/todo-prototyp.html + Assets → dist/
+    └── src/main.rs       #   Tauri-App: load_state/save_state (Blob in SQLite)
 ```
 - **core:** `chrono 0.4`, `rusqlite 0.43 (features=["bundled"])`, `serde/serde_json`, `uuid`. **Keine System-Dependencies** (SQLite kompiliert mit).
-- **desktop:** `eframe/egui 0.38`, `egui_dnd`, `chrono`, `todo-core` (Pfad-Dependency), `uuid`.
+- **tauri:** `tauri 2`, `todo-core` (Pfad-Dependency), `tauri-build`. Das Frontend ist die Web-Prototyp-UI (WebView).
 - Rust-Tests: `cargo test` (3 Tests in core: `seed_and_toggle`, `recurring_creates_next_instance`, `next_due_monthly_clamps`).
+- **Historie:** Der ursprüngliche egui-Crate `crates/desktop` (Commits v0.10–v0.12) wurde mit v0.9.7 entfernt; die Desktop-App läuft jetzt über Tauri.
 
 ### 6.2 Build & Run
 ```bash
-cd rust
-cargo build --release          # Binary: rust/target/release/todo-desktop (~20 MB)
+cd src-tauri
+cargo build --release          # Binary: src-tauri/target/release/todo-tauri
 cargo test                     # core-Tests
-cargo run -p todo-desktop      # Entwicklungslauf
+cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 ```
-- **DB-Pfad:** `$TODO_DB`-Env, sonst `~/.local/share/todo-rust/tasks.sqlite`. Beim ersten Start (leere DB) wird gesedet (`Store::seed` spiegelt `seedState()` der Web-Prototypen).
+- **DB-Pfad:** `~/.local/share/todo-rust/tasks.sqlite`. Der App-Zustand liegt als JSON-Blob (`app`) in der DB; `build.rs` kopiert `web/todo-prototyp.html` (+ Assets) nach `dist/` (Tauri `frontendDist`).
+- **Bundling** (AppImage/Deb): Tauri-CLI (`cargo install tauri-cli`) + `cargo tauri build`.
 
 ### 6.3 `todo-core` (`crates/core/src/lib.rs`) – API-Überblick
 - **Modelle:** `List`, `Label`, `Subtask`, `Repeat`, `Task` (alle `Serialize/Deserialize/Clone`; `Task` hashbt nur über `id`, weil `ord: f64` nicht hashbar ist).
@@ -150,25 +153,15 @@ cargo run -p todo-desktop      # Entwicklungslauf
   - `next_due`: daily = +n Tage · weekly = +7n Tage (optional nächster passender Wochentag, max. 40 Suche) · monthly = +n Monate mit **Clamping** (Schaltjahr-aware, 31.01. → 28./29.02).
 - **`Store`:** `open(path)` (migrated + `advance_recurring()`!), `migrate()` (Tabellen `lists`, `labels`, `tasks`; `labels`/`subtasks`/`repeat` als JSON-TEXT-Spalten), `lists/add_list/rename_list/delete_list`, `labels/add_label`, `all_tasks/get_task/save_task/delete_task/add_task`, `toggle(id)` (erzeugt nächste Wiederholungs-Instanz bei `ord = max_ord + 1`), `advance_recurring()` (überfällige Wiederholer nachziehen), `is_empty`, `seed`.
 
-### 6.4 `todo-desktop` (`crates/desktop/src/main.rs`) – UI-Map
-- **Einstieg:** `main()` → `eframe::run_native("Self-Hosted ToDo (Rust)", …, App)`.
-- **State `App`:** `store`, `db_path`, `dark` (Default **true**), `view: View{All, Today, Planned, Overdue, Inbox, List(id)}`, `mode: Mode{Liste, Board, Kalender}`, `search`, `status: StatusFilter{All, Open, Done}`, `prio_filter`, `label_filter`, `editing: Option<Task>` (Editor-Kopie), `cal_anchor`, `cal_view: CalView{Woche, Monat}`.
-- **Layout:** `Panel::left` (240 px, Sidebar) + `CentralPanel` + `editor_dialog` als Overlay.
-  - Sidebar: Logo-Häkchen, Inbox / Alle Aufgaben / Heute fällig / Geplant / Überfällig (je mit Offenzähler), Meine Projekte (+ Neues Projekt-Inline-Feld), Labels, DB-Pfad im Footer.
-  - Main: Titel | Segment-Steuerung (Liste/Board/Kalender, wie `.seg`) | Suche | Theme-Toggle ◐; darunter Toolbar: Status-Chips (Alle/Offen/Erledigt) + Prio-Combo + Label-Combo.
-- **`filtered()`:** View → Label → Suche (Titel+Beschreibung) → Prio → Status; Sortierung: `done` auf → Prio absteigend → `ord` aufsteigend.
-- **Views:** `list_view` (Quick-Add-Zeile "＋ Neue Aufgabe hinzufügen… (Enter)" + `egui_dnd`-Liste für offene Tasks + Erledigt-Sektion), `task_row` (42 px: Checkbox | Titel +↻ + "x/y Unteraufgaben" | Beschreibung | ⚑ | Datum (überfällig rot, heute fett) | ● Projekt | Labels als Punkte), `board_view`/`board_column`/`board_card` (58 px, Inbox + Listen-Spalten, Klick → Editor), `calendar_view`/`calendar_cell`/`cal_chip` (Monat/Woche, KW-Anzeige, Klick → Editor).
-- **Editor (`editor_dialog`):** Titel (multiline), Beschreibung, Due-Feld + Buttons Heute/Morgen/+1 Woche/Kein Datum, Prio-Combo (Normal/Wichtig/Dringend), Listen-Combo, Labels, **Unteraufgaben** (hinzufügen/abhaaken), Wiederholungs-Combo (Nie/Täglich/Wöchentlich/Monatlich/Alle 2 Tage/Alle 2 Wochen); `EditorCmd::{None, Save, Delete, Close}`.
-- **Icons als Painter-Code** (keine Icon-Fonts): `prio_flag` (⚑ orange/rot), `repeat_icon` (↻ Bogenpfeil), `dot` (farbiger Punkt), `nav_btn`, `chip`.
+### 6.4 `todo-tauri` (`crates/tauri/src/main.rs`) – App-Prinzip
+- **Kein eigenes UI in Rust:** Das WebView lädt `dist/index.html` (= `web/todo-prototyp.html`); die gesamte Logik steckt in `web/app.js`/`web/events.js`.
+- **IPC:** `web/bridge.js` ruft `window.__TAURI__.invoke` auf; `main.rs` stellt `load_state`/`save_state` bereit (gesamter App-State als JSON-Blob in SQLite, `Mutex<todo_core::Store>`).
+- **Boot:** Die App startet sofort aus localStorage/Seed; der SQLite-State wird asynchron nachgeladen (blockiert die Bedienung nie – s. `bootApp()` in `web/events.js`).
 
-### 6.5 Bekannte Lücken Rust vs. Web (bewusst, Stand v0.11)
-- **Keine Kommentare** (Web hat `comments[]`).
-- **Kein Bulk-Editing/Mehrfachauswahl.**
-- **Kein Symbol-Picker** für Projekte ( fest `∅`, Farbe fest `#4f46e5`).
-- **Wiederholung nur Presets** (keine eigenen n/Weekdays im UI, `Repeat::label()` kann aber schon "Alle n Wochen – Mo., Fr.").
-- **Board ohne Drag&Drop** (dnd nur in der Listen-Ansicht).
-- **Keine Spalten-Sortierung/-Breiten, kein Kalendertest** (nur Liste hat Tests).
-- Label-Erstellen nur rudimentär (Filter da, Pflege eingeschränkt).
+### 6.5 Stand der Tauri-App (v0.9.7)
+- Die Desktop-Features sind die Web-UI selbst (WebView) → Feature-Parität mit dem Desktop-Prototyp.
+- Persistenz: App-State als Blob in SQLite; `todo-core`-Tests decken Seed/Wiederholung/Monats-Clamping ab.
+- **Offen:** Feingranulares Patching der Web-UI gegen echte SQLite-Tabellen (statt Blob), Tauri-Menü/Updater/Signierung, Integration des Mobile-Prototyps.
 
 ---
 
@@ -191,7 +184,7 @@ cargo run -p todo-desktop      # Entwicklungslauf
 ### Rundungs-Regel (vom Nutzer festgelegt: "leicht abgerundet")
 - **Buttons/Felder/Dropdowns: `--radius-sm: 8px`** – vereinheitlicht, keine stark abgerundeten Ecken mehr.
 - Panels/Karten: `--radius: 12px` · Checkboxen: `--radius-check: 6px`.
-- Rust entspricht: Widgets `corner_radius 8`, Fenster `12`.
+- Tauri-App: nutzt dieselben CSS-Tokens über die WebView – keine eigenen Widget-Radien.
 - **Button-Baseline** (eine Quelle der Wahrheit in `app.css`): font-size 13px, padding 7px 14px, 1px-Border `--border`, Radius 8px; Varianten `.ghost` (rahmenlos), `.primary` (Akzent, weiß, 600).
 - Fokus nur per `:focus-visible` (2px-Akzent-Ring, `outline-offset: 2px`), nie OS-Outline.
 - Prio-Farben konsistent: Wichtig `--warn` (orange), Dringend `--danger` (rot, Titel fett).
@@ -201,8 +194,8 @@ cargo run -p todo-desktop      # Entwicklungslauf
 ## 8. Projekt-Historie & Chat-Struktur (Kurzform; Details in `docs/PROJECT.md`)
 
 - Konzept **v0.1** (Chat #0): MVP = Task-CRUD, Listen, Fälligkeit, Prio, Suche/Filter, Drag&Drop, Single-User. Später: Multi-User, Tags, API-Tokens. **Keine native Mobile App** im Scope (Mobile-Prototyp ist Web/MD3, kein "App").
-- Chat-Aufteilung: #0 Konzept · #1 Backend · #2 UI · #3 Docker · #4 Polish · #RustGUI (→ Rust/egui v0.11).
-- **Entscheidung offen:** Web-App vs. Rust-Desktop-App als finale Form. Beide existieren als Prototypen.
+- Chat-Aufteilung: #0 Konzept · #1 Backend · #2 UI · #3 Docker · #4 Polish · #RustGUI (→ Rust-Core; egui-Setup mit v0.9.7 durch Tauri-App ersetzt).
+- **Entscheidung offen:** Web-App vs. Tauri-Desktop-App als finale Form. Beide existieren als Prototypen.
 - Datenmodell-Plan für Backend (noch NICHT umgesetzt, prio 0–3 + users/tags): `lists(id,name,sort)`, `tasks(id,list_id,title,desc,due,prio,completed,sort,ts)`, `users`, `tags+task_tags`; REST: `/api/auth`, `/api/lists`, `/api/tasks`.
 
 ---

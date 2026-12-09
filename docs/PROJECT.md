@@ -46,7 +46,7 @@
 | 2 | Frontend/UI | 🔄 läuft als HTML-Prototyp (dieses Repo) |
 | 3 | Docker & Deployment | ⏳ |
 | 4 | Polish & Phase 2 | ⏳ |
-| #RustGUI | Rust-Core + native Desktop-GUI (egui) | ✅ Erst-Gerüst in `rust/` (lauffähig unter Linux) |
+| #RustGUI | Rust-Core + Desktop-App | ✅ todo-core + Tauri-App in `src-tauri/` (egui-Crate mit v0.9.7 entfernt) |
 
 Reihenfolge: #1 → #4. **Neu:** Langfristig Rust-native GUI (z. B. Tauri) → Struktur ggf. anpassen.
 
@@ -87,6 +87,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 09.12.2026 | v0.9.7 (Umbruch): Projekt nach `~/Projekte/todo-app` verschoben; Struktur `web/` (Mockups) + `src-tauri/` (todo-core + Tauri-App); egui-Crate entfernt; Versionen vereinheitlicht (Web/Mobile/Tauri/Core = v0.9.7); Git-Tag v0.9.7; Pages-Root-Redirect auf `web/` |
 | 09.12.2026 | v0.9.7: Fix-Release – Quick-Add (Wochentage-Off-by-one, Uhrzeit-Padding, Prio-Clamp 0–2), „Geplant" = Todoist-Modell (datiert, heute+Zukunft; Ansicht = Zählung), Kalender-Erledigt-Toggle (1 Klick), Bulk-Undos (Datum/Prio/Wiederholung-Kopie entfernen), Mobile: „Erledigt"-Filter + Desktop-Wiederholungsmodell (neue Instanz + Undo, Monats-Overflow) + App-Dialoge statt confirm()/prompt(); Dead Code (quickAdd, Sheet-Stack) entfernt |
 | 06.12.2026 | Rust-Workspace `rust/` aufgesetzt: todo-core (Datenmodell+SQLite+Tests) + todo-desktop (egui-GUI, Build 20 MB ELF); Details in rust/README.md |
 | 06.12.2026 | Auswahl-Modus-Fix (doppelter Klick-Handler, Persistenz-Bug), README + Repo-Beschreibung auf v0.9.6/v0.9.7, GitHub-Pages-Homepage, docs/PROJECT.md angelegt |
