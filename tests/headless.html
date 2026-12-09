@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>TESTS-RUNNING</title></head>
+<body>
+<pre id="out">RUNNING</pre>
+<iframe id="fd" src="../web/todo-prototyp.html"></iframe>
+<iframe id="fm" src="../web/mobile-prototyp.html"></iframe>
+<script>
+"use strict";
+// Headless-Regressionstests für beide Web-Prototypen.
+// Ablauf: bash tests/run.sh (startet http.server + Chromium, wertet <pre> aus).
+const results = [];
+let nPass = 0, nFail = 0;
+async function t(name, fn) {
+  try {
+    const r = await fn();
+    if (r === true) { nPass++; results.push("PASS  " + name); }
+    else { nFail++; results.push("FAIL  " + name + "  → " + JSON.stringify(r)); }
+  } catch (e) { nFail++; results.push("ERROR " + name + "  → " + e.message); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const fmt = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+
+// Robustes Warten: onload-Events können vor der Registrierung feuern (Race) →
+// stattdessen auf die erwarteten Globals der Iframes pollen.
+async function waitUntil(pred, timeoutMs = 20000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    let ok = false;
+    try { ok = pred(); } catch (e) { /* iframe noch nicht bereit */ }
+    if (ok) return true;
+    await sleep(50);
+  }
+  return false;
+}
+
+function repeatModelTests(w, label) {
+  // nextDueDate liegt in shared.js → in beiden Fenstern global verfügbar
+  t(label + ": nextDueDate Monats-Overflow 31.1. → 28.2. (2026 kein Schaltjahr)", () =>
+    w.nextDueDate("2026-01-31", { every: "monthly", n: 1 }) === "2026-02-28" ||
+    "got " + w.nextDueDate("2026-01-31", { every: "monthly", n: 1 }));
+  t(label + ": nextDueDate weekly n=2", () =>
+    w.nextDueDate("2026-12-07", { every: "weekly", n: 2 }) === "2026-12-21" ||
+    "got " + w.nextDueDate("2026-12-07", { every: "weekly", n: 2 }));
+  t(label + ": nextDueDate Wochentage → nächster Montag", () =>
+    w.nextDueDate("2026-12-07", { every: "weekly", n: 1, weekdays: [1] }) === "2026-12-14" ||
+    "got " + w.nextDueDate("2026-12-07", { every: "weekly", n: 1, weekdays: [1] }));
+  t(label + ": nextDueDate daily n=3", () =>
+    w.nextDueDate("2026-12-07", { every: "daily", n: 3 }) === "2026-12-10" ||
+    "got " + w.nextDueDate("2026-12-07", { every: "daily", n: 3 }));
+}
+
+async function run() {
+  const fd = document.getElementById("fd");
+  const fm = document.getElementById("fm");
+  const ready = await waitUntil(() => {
+    // __todo-Haken werden von app.js / mobile.js gesetzt (dort: Test-/Debug-Haken).
+    // Hinweis: eval ist in den Pages nicht verfügbar (CSP script-src 'self').
+    try {
+      return typeof fd.contentWindow.__todo?.advance === "function" &&
+             typeof fm.contentWindow.__todo?.repeatT === "function";
+    } catch (e) { return false; }
+  });
+  if (!ready) {
+    let dbg = "";
+    try {
+      dbg = " | fd: " + JSON.stringify([fd.contentDocument.readyState, !!fd.contentWindow.__todo]) +
+            " | fm: " + JSON.stringify([fm.contentDocument.readyState, !!fm.contentWindow.__todo]);
+    } catch (e) { dbg = " | DBG-EXCEPTION: " + e.message; }
+    document.getElementById("out").textContent = "FRAMES-NOT-READY" + dbg;
+    document.title = "TESTS-ERROR FRAMES-NOT-READY";
+    return;
+  }
+  await sleep(400); // Boot + Seed stabilisiert
+  const w = fd.contentWindow, wm = fm.contentWindow;
+
+  // ---------- Version & Härtung ----------
+  await t("Version: Desktop = Mobile + Semver-Format", () =>
+    (/^v?\d+\.\d+\.\d+$/.test(w.APP_VERSION) && w.APP_VERSION === wm.APP_VERSION) ||
+    "desktop=" + w.APP_VERSION + " mobile=" + wm.APP_VERSION);
+  await t("CSP-Meta in beiden Prototypen vorhanden", () => {
+    const a = w.document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    const b = wm.document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    return (a && b) ? true : "meta fehlt";
+  });
+  await t("Desktop: Footer zeigt APP_VERSION", () => {
+    const f = w.document.querySelector("aside footer");
+    return (f && f.textContent.includes(w.APP_VERSION)) || "footer: " + (f ? f.textContent.trim().slice(0, 60) : "fehlend");
+  });
+
+  // ---------- Desktop ----------
+  await t("Desktop: parseQuickAdd Wochentage (alle 7: richtiger Tag, strikt Zukunft)", () => {
+    const names = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 };
+    const today = fmt(new Date());
+    for (const [word, idx] of Object.entries(names)) {
+      const r = w.parseQuickAdd("Test " + word);
+      if (!r.due) return word + ": kein Datum";
+      const d = new Date(r.due + "T00:00:00");
+      if (d.getDay() !== idx) return word + ": Tag " + d.getDay() + " ≠ " + idx;
+      if (r.due <= today) return word + ": nicht in der Zukunft (" + r.due + ")";
+    }
+    return true;
+  });
+  await t("Desktop: parseQuickAdd Uhrzeit 10:05 gepolstert (mit Datum)", () => {
+    const r = w.parseQuickAdd("Test morgen 10:05");
+    const tmrw = fmt(new Date(Date.now() + 864e5));
+    return (r.time === "10:05" && r.due === tmrw) || "time=" + r.time + " due=" + r.due;
+  });
+  await t("Desktop: parseQuickAdd Prio !3→2, !1→1, !0→0", () => {
+    const a = w.parseQuickAdd("x !3").priority, b = w.parseQuickAdd("y !1").priority, c = w.parseQuickAdd("z !0").priority;
+    return (a === 2 && b === 1 && c === 0) || "!3=" + a + " !1=" + b + " !0=" + c;
+  });
+  await t("Desktop: repeatLabel monthly n=2 → 'Alle 2 Monate' (shared.js)", () =>
+    w.repeatLabel({ every: "monthly", n: 2 }) === "Alle 2 Monate" ||
+    "got " + w.repeatLabel({ every: "monthly", n: 2 }));
+  await t("Desktop: repeatLabel Wochentage → 'Wöchentlich – Mo., Fr.'", () =>
+    w.repeatLabel({ every: "weekly", n: 1, weekdays: [1, 5] }) === "Wöchentlich – Mo., Fr." ||
+    "got " + w.repeatLabel({ every: "weekly", n: 1, weekdays: [1, 5] }));
+  repeatModelTests(w, "Desktop");
+  await t("Desktop: advanceRecurringTasks zieht überfällige Wiederholung auf heute", () => {
+    const yest = fmt(new Date(Date.now() - 864e5));
+    const st = w.__todo.state;
+    st.tasks.push({ id: "t-adv", title: "Test-Abo", desc: "", listId: null, due: yest, time: null, priority: 0, done: false, labels: [], subtasks: [], comments: [], order: 999, repeat: { every: "daily", n: 1 } });
+    w.__todo.advance();
+    const due = st.tasks.find(x => x.id === "t-adv").due;
+    st.tasks = st.tasks.filter(x => x.id !== "t-adv");
+    return due === fmt(new Date()) || "due=" + due;
+  });
+  await t("Desktop: isInView(upcoming) = nur datierte, heute+Zukunft", () => {
+    w.__todo.state.view = "upcoming";
+    const today = fmt(new Date());
+    const yest = fmt(new Date(Date.now() - 864e5));
+    const tmrw = fmt(new Date(Date.now() + 864e5));
+    const a = w.isInView({ due: null });
+    const b = w.isInView({ due: today });
+    const c = w.isInView({ due: yest });
+    const d = w.isInView({ due: tmrw });
+    w.__todo.state.view = "all";
+    return (a === false && b === true && c === false && d === true) || JSON.stringify({ a, b, c, d });
+  });
+  await t("Desktop: Geplant-View-Zeilen = Sidebar-Zählung", () => {
+    w.document.querySelector('.nav-btn[data-view="upcoming"]').click();
+    const rows = w.document.querySelectorAll("#taskList .task").length;
+    const count = parseInt(w.document.querySelector("#countUpcoming").textContent, 10) || 0;
+    w.document.querySelector('.nav-btn[data-view="all"]').click();
+    return rows === count || "rows=" + rows + " count=" + count;
+  });
+
+  // ---------- Mobile ----------
+  await t("Mobile: repeatT (Alias auf repeatLabel; Objekt/String/Alt-Form/Wochentage)", () => {
+    const rt = wm.__todo.repeatT;
+    const a = rt("weekly");
+    const b = rt({ every: "daily", n: 3 });
+    const c = rt({ n: 3 });
+    const d = rt({ every: "weekly", n: 1, weekdays: [1, 5] });
+    const e = rt({ every: "monthly", n: 2 });
+    return (a === "Wöchentlich" && b === "Alle 3 Tage" && c === "Alle 3 Tage" &&
+            d === "Wöchentlich – Mo., Fr." && e === "Alle 2 Monate") ||
+      JSON.stringify([a, b, c, d, e]);
+  });
+  repeatModelTests(wm, "Mobile");
+  await t("Mobile: advanceRecurringTasks zieht überfällige Wiederholung auf heute", () => {
+    const yest = fmt(new Date(Date.now() - 864e5));
+    const st = wm.__todo.state;
+    st.tasks.push({ id: "t-adv", title: "Test-Abo", desc: "", listId: null, due: yest, time: null, priority: 0, done: false, labels: [], subtasks: [], comments: [], order: 999, repeat: { every: "daily", n: 1 } });
+    wm.__todo.advance();
+    const due = st.tasks.find(x => x.id === "t-adv").due;
+    st.tasks = st.tasks.filter(x => x.id !== "t-adv");
+    return due === fmt(new Date()) || "due=" + due;
+  });
+  await t("Mobile: appDialog als Funktion vorhanden", () => typeof wm.appDialog === "function" || typeof wm.appDialog);
+  await t("Mobile: Erledigt-Filter zeigt nur erledigte Tasks", async () => {
+    const d = wm.document;
+    d.querySelector('.chip[data-filter="done"]').click();
+    await sleep(60);
+    const cards = [...d.querySelectorAll("#content .task-card")];
+    const headers = [...d.querySelectorAll("#content .section-header")].map(h => h.textContent.trim());
+    const allDone = cards.length > 0 && cards.every(c => c.classList.contains("done"));
+    const onlyDoneSection = headers.length === 1 && headers[0] === "Erledigt";
+    d.querySelector('.chip[data-filter="open"]').click();
+    await sleep(60);
+    return (allDone && onlyDoneSection) || "cards=" + cards.length + " allDone=" + allDone + " headers=" + JSON.stringify(headers);
+  });
+  await t("Mobile: Wiederholung abhaken → neue Instanz (+7 Tage, nicht in Heute-Sicht) + Undo", async () => {
+    const d = wm.document;
+    const snap = () => wm.__todo.state.tasks.filter(x => x.title.includes("Blumen")).map(x => ({ done: x.done, due: x.due }));
+    const tmrw = fmt(new Date(Date.now() + 864e5));
+    const before = snap();
+    if (before.length !== 1 || before[0].done) return "Ungültiger Startzustand: " + JSON.stringify(before);
+    const card = [...d.querySelectorAll("#content .task-card")].find(c => c.textContent.includes("Blumen gießen"));
+    card.querySelector(".md-check").click();
+    await sleep(60);
+    const after = snap();
+    const nextDue = fmt(new Date(Date.now() + 7 * 864e5));
+    const snack = d.querySelector("#snackbar");
+    const snackShown = !!snack && snack.classList.contains("show");
+    const undoBtn = snack && snack.querySelector(".snack-action");
+    if (undoBtn) undoBtn.click();
+    await sleep(60);
+    const restored = snap();
+    const okAfter = after.length === 2 && after.some(x => x.done && x.due === before[0].due) &&
+      after.some(x => !x.done && x.due === nextDue);
+    const okUndo = restored.length === 1 && !restored[0].done && restored[0].due === before[0].due;
+    return (okAfter && snackShown && !!undoBtn && okUndo) ||
+      JSON.stringify({ before, after, restored, snackShown, hasUndo: !!undoBtn, nextDue });
+  });
+  await t("Mobile: App-Dialog (Demo-Reset) öffnet, Abbrechen schließt", async () => {
+    const d = wm.document;
+    d.querySelector('.nav-item[data-nav="more"]').click();
+    await sleep(60);
+    const reset = d.querySelector("#moreReset");
+    if (!reset) return "moreReset nicht gefunden";
+    reset.click();
+    await sleep(80);
+    const ov = d.querySelector(".app-dialog-overlay");
+    if (!ov) return "kein Dialog";
+    const title = (ov.querySelector(".app-dialog-title") || {}).textContent || "";
+    ov.querySelector('[data-dlg="cancel"]').click();
+    await sleep(280);
+    const gone = !d.querySelector(".app-dialog-overlay");
+    d.querySelector('.nav-item[data-nav="today"]').click();
+    await sleep(60);
+    return (gone && /zurücksetzen/i.test(title)) || "gone=" + gone + " title=" + title;
+  });
+
+  const summary = nPass + " PASS, " + nFail + " FAIL";
+  document.getElementById("out").textContent = results.join("\n") + "\n\n== " + summary + " ==";
+  document.title = "TESTS-DONE " + summary;
+}
+run();
+</script>
+</body>
+</html>
