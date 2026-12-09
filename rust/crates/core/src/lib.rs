@@ -248,8 +248,35 @@ impl Store {
                 subtasks TEXT NOT NULL DEFAULT '[]',
                 repeat TEXT
             );
+            CREATE TABLE IF NOT EXISTS app_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             "#,
         )
+    }
+
+    /// Kompletten Blob (JSON) unter `key` speichern – z. B. der UI-State der Tauri-App.
+    pub fn set_blob(&self, key: &str, value: &str) -> SqlResult<()> {
+        self.conn.execute(
+            "INSERT INTO app_state (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    /// Blob zu `key` holen, falls vorhanden.
+    pub fn get_blob(&self, key: &str) -> SqlResult<Option<String>> {
+        let value = self
+            .conn
+            .query_row(
+                "SELECT value FROM app_state WHERE key = ?1",
+                params![key],
+                |r| r.get::<_, String>(0),
+            )
+            .ok();
+        Ok(value)
     }
 
     pub fn is_empty(&self) -> SqlResult<bool> {

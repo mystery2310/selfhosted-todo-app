@@ -1111,5 +1111,15 @@ function initStyledSelects() {
 }
 
 // ---------- Init ----------
-initStyledSelects();
-render();
+function startApp(persistedJson) {
+  initState(persistedJson);
+  initStyledSelects();
+  render();
+}
+if (window.todoBackendBoot) {
+  // Tauri: Zustand zuerst aus SQLite laden (async), dann die App starten
+  window.todoBackendBoot(startApp);
+} else {
+  // Browser: synchron aus localStorage
+  startApp(null);
+}

@@ -159,7 +159,7 @@ function seedState() {
     { id: "lb2", name: "Wichtig", color: "#dc2626" },
   ];
   const tasks = [
-    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird im localStorage gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false, labels: ["lb1"] },
+    { id: uid(), title: "Prototyp anklicken & ausprobieren", desc: "Alles wird lokal gespeichert. Reload überlebt!", listId: null, due: t, priority: 2, done: false, labels: ["lb1"] },
     { id: uid(), title: "Einkaufsliste machen", desc: "", listId: "l1", due: tomorrow, priority: 1, done: false, labels: ["lb1"], subtasks: [{ id: uid(), title: "Gemüse", done: false }, { id: uid(), title: "Kaffee", done: true }] },
     { id: uid(), title: "Wochenreport schreiben", desc: "Kurze Zusammenfassung der Fortschritte.", listId: "l2", due: t, priority: 2, done: false, labels: ["lb2"] },
     { id: uid(), title: "Steuerunterlagen sortieren", desc: "", listId: "l1", due: yesterday, priority: 1, done: false, labels: [] },
@@ -170,32 +170,41 @@ function seedState() {
 }
 
 let state;
-try {
-  state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seedState();
-} catch { state = seedState(); }
-state.mode = state.mode || "list";
-state.calView = state.calView || "week";
-state.calAnchor = state.calAnchor || todayStr();
-state.noDateOpen = !!state.noDateOpen;
-state.labels = state.labels || [];
-state.sort = state.sort || "manual";
-state.prioFilter = state.prioFilter || "all";
-state.doneOpen = true; // "Erledigt"-Sektion: beim Laden immer ausgeklappt (wie angefragt)
-state.sortCol = state.sortCol || null; // Kopfzeilen-Sortierung (prio/due/proj/labels/created)
-state.sortDir = state.sortDir || 1; // 1 = aufsteigend, -1 = absteigend
-state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
-state.doneCols = state.doneCols || {};
-state.labelFilter = state.labelFilter || "all";
-// Auswahl & Auswahl-Modus sind UI-Zustand, kein Datenbestand:
-// beim Laden immer frisch starten (sonst bleibt der Modus haften und
-// Klicks öffnen Tasks nicht mehr, sondern wählen sie aus)
-state.selection = {};
-state.selectMode = false;
+function initState(persistedJson) {
+  try {
+    // Reihenfolge: Tauri/SQLite (persistedJson) -> localStorage-Cache -> Seed
+    state = (persistedJson != null ? JSON.parse(persistedJson) : null)
+      || JSON.parse(localStorage.getItem(STORAGE_KEY))
+      || seedState();
+  } catch { state = seedState(); }
+  state.mode = state.mode || "list";
+  state.calView = state.calView || "week";
+  state.calAnchor = state.calAnchor || todayStr();
+  state.noDateOpen = !!state.noDateOpen;
+  state.labels = state.labels || [];
+  state.sort = state.sort || "manual";
+  state.prioFilter = state.prioFilter || "all";
+  state.doneOpen = true; // "Erledigt"-Sektion: beim Laden immer ausgeklappt (wie angefragt)
+  state.sortCol = state.sortCol || null; // Kopfzeilen-Sortierung (prio/due/proj/labels/created)
+  state.sortDir = state.sortDir || 1; // 1 = aufsteigend, -1 = absteigend
+  state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
+  state.doneCols = state.doneCols || {};
+  state.labelFilter = state.labelFilter || "all";
+  // Auswahl & Auswahl-Modus sind UI-Zustand, kein Datenbestand:
+  // beim Laden immer frisch starten (sonst bleibt der Modus haften und
+  // Klicks öffnen Tasks nicht mehr, sondern wählen sie aus)
+  state.selection = {};
+  state.selectMode = false;
 
-// Wiederholer: überfällige Instanzen beim Start auf das nächste Datum ziehen
-if (state.tasks) advanceRecurringTasks();
+  // Wiederholer: überfällige Instanzen beim Start auf das nächste Datum ziehen
+  if (state.tasks) advanceRecurringTasks();
+}
 
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() {
+  const json = JSON.stringify(state);
+  try { localStorage.setItem(STORAGE_KEY, json); } catch { /* Cache-Vollstand egal, Backend ist maßgeblich */ }
+  if (window.todoBackendSave) window.todoBackendSave(json);
+}
 
 let searchQuery = "";
 let dragId = null;
@@ -411,7 +420,7 @@ function clearSelection() {
 
 function setVersion() {
   const f = document.querySelector("aside footer");
-  if (f) f.innerHTML = "Prototyp " + (window.APP_VERSION || "v0.8.2") + "<br>Daten: localStorage";
+  if (f) f.innerHTML = "Prototyp " + (window.APP_VERSION || "v0.8.2") + "<br>Daten: " + (window.todoBackend === "sqlite" ? "SQLite (Tauri)" : "localStorage");
 }
 
 function renderSidebar() {

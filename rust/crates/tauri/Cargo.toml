@@ -1,0 +1,12 @@
+[package]
+name = "todo-tauri"
+version = "0.12.0"
+edition = "2024"
+description = "Tauri-Desktop-App: Prototyp-UI + todo-core (SQLite)"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+todo-core = { path = "../core" }

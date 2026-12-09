@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Standard-Berechtigungen fuer das Hauptfenster",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}
