@@ -1,3 +1,3 @@
 
-# Tauri: generiertes Frontend-Dist (wird von build.rs aus todo-app/ kopiert)
-rust/crates/tauri/dist/
+# Tauri: generiertes Frontend-Dist (wird von build.rs aus web/ kopiert)
+src-tauri/crates/tauri/dist/
