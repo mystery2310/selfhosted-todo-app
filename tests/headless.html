@@ -20,6 +20,8 @@ async function t(name, fn) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmt = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// Kalendarisch sicher (DST-frei): heute + n Tage – wie addDays() in der App
+const plusDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return fmt(d); };
 
 // Robustes Warten: onload-Events können vor der Registrierung feuern (Race) →
 // stattdessen auf die erwarteten Globals der Iframes pollen.
@@ -103,12 +105,61 @@ async function run() {
   });
   await t("Desktop: parseQuickAdd Uhrzeit 10:05 gepolstert (mit Datum)", () => {
     const r = w.parseQuickAdd("Test morgen 10:05");
-    const tmrw = fmt(new Date(Date.now() + 864e5));
-    return (r.time === "10:05" && r.due === tmrw) || "time=" + r.time + " due=" + r.due;
+    return (r.time === "10:05" && r.due === plusDays(1)) || "time=" + r.time + " due=" + r.due;
   });
   await t("Desktop: parseQuickAdd Prio !3→2, !1→1, !0→0", () => {
     const a = w.parseQuickAdd("x !3").priority, b = w.parseQuickAdd("y !1").priority, c = w.parseQuickAdd("z !0").priority;
     return (a === 2 && b === 1 && c === 0) || "!3=" + a + " !1=" + b + " !0=" + c;
+  });
+  // ---------- Quick-Add: Datumserweiterung ----------
+  await t("Quick-Add: 'in 3 taggen' → +3 Tage, KEINE Wiederholung", () => {
+    const r = w.parseQuickAdd("Test in 3 taggen");
+    return (r.due === plusDays(3) && !r.repeat) || "due=" + r.due + " repeat=" + JSON.stringify(r.repeat);
+  });
+  await t("Quick-Add: 'in 2 wochen' → +14 Tage", () => {
+    const r = w.parseQuickAdd("Test in 2 wochen");
+    return r.due === plusDays(14) || "due=" + r.due;
+  });
+  await t("Quick-Add: '+2' → +2 Tage", () => {
+    const r = w.parseQuickAdd("Test +2");
+    return r.due === plusDays(2) || "due=" + r.due;
+  });
+  await t("Quick-Add: 'nächsten Montag' → strikt zukünftiger Montag", () => {
+    const r = w.parseQuickAdd("Test nächsten Montag");
+    let diff = (1 - new Date().getDay() + 7) % 7; if (diff === 0) diff = 7;
+    return (r.due === plusDays(diff) && !r.repeat) || "due=" + r.due + " diff=" + diff;
+  });
+  await t("Quick-Add: 'alle 3 taggen' bleibt Wiederholung (Konflikt-Check)", () => {
+    const r = w.parseQuickAdd("Test alle 3 taggen");
+    return (r.repeat && r.repeat.every === "daily" && r.repeat.n === 3 && !r.due) || JSON.stringify({ repeat: r.repeat, due: r.due });
+  });
+  await t("Quick-Add: '15.12.26' → 2026-12-15 (explizites Jahr)", () => {
+    const r = w.parseQuickAdd("Test 15.12.26");
+    return r.due === "2026-12-15" || "due=" + r.due;
+  });
+  await t("Quick-Add: 'am 15.12.2026' → 2026-12-15 (Präfix am)", () => {
+    const r = w.parseQuickAdd("Test am 15.12.2026");
+    return r.due === "2026-12-15" || "due=" + r.due;
+  });
+  await t("Quick-Add: 'd.m.' ohne Jahr (dynamisch: morgen)", () => {
+    const tm = plusDays(1);
+    const [Y, M, D] = tm.split("-");
+    const r = w.parseQuickAdd("Test " + parseInt(D, 10) + "." + parseInt(M, 10) + ".");
+    return r.due === tm || "due=" + r.due + " erwartet " + tm;
+  });
+  await t("Quick-Add: 'd.m.' zurückliegend ohne Jahr → nächstes Jahr", () => {
+    const ys = new Date(); ys.setDate(ys.getDate() - 1);
+    const r = w.parseQuickAdd("Test " + ys.getDate() + "." + (ys.getMonth() + 1) + ".");
+    const erwartet = fmt(new Date(ys.getFullYear() + 1, ys.getMonth(), ys.getDate()));
+    return r.due === erwartet || "due=" + r.due + " erwartet " + erwartet;
+  });
+  await t("Quick-Add: '15.12. um 14:30' → Datum + Uhrzeit kombiniert", () => {
+    const r = w.parseQuickAdd("Test 15.12. um 14:30");
+    return (r.due === "2026-12-15" && r.time === "14:30") || JSON.stringify({ due: r.due, time: r.time });
+  });
+  await t("Quick-Add: ungültiges Datum '31.02.' bleibt im Titel (kein Datum)", () => {
+    const r = w.parseQuickAdd("Test 31.02. kaufen");
+    return (r.due === null && /31\.02\./.test(r.title)) || JSON.stringify({ due: r.due, title: r.title });
   });
   await t("Desktop: repeatLabel monthly n=2 → 'Alle 2 Monate' (shared.js)", () =>
     w.repeatLabel({ every: "monthly", n: 2 }) === "Alle 2 Monate" ||

@@ -25,6 +25,7 @@
 ### UI-Features (implementiert im Prototyp)
 - Listen/Projekte mit Farben **und Symbolen** (∅, #, ✓, ★, ❤, ⚡, ☀, 🏠, ✈, 🎯, 📁), Umbenennen, Duplizieren, ⋯-Menü
 - Aufgaben: Titel, Beschreibung, Fälligkeit (inkl. Überfällig, Quick-Buttons Heute/Morgen/+1 Woche), Priorität (Wichtig/Dingend), Wiederholung (täglich/wöchentlich/monatlich/alle n Tage/Wochen, mit Wochentags-Wahl), Unteraufgaben mit Zähler, Kommentare
+- **Quick-Add (natürliche Sprache):** `morgen 10:05 !2 @Arbeit #Rechnung` · explizite Daten `15.12.`/`15.12.26` · relative `in 3 taggen`/`+2`/`nächsten Montag` · `alle 3 wochen`/`jeden montag` – mit Live-Hints beim Tippen
 - **Labels** farbig, filterbar, im Dialog wählbar, eigener Manage-Dialog
 - **Bulk-Editing:** „☑ Auswahl"-Modus in der Toolbar, Strg/Cmd/Shift-Klick, Bulk-Leiste (Erledigt/Datum/Prio/Löschen)
 - Ansichten: **Liste** (resizebare Spalten, Kopfzeilen-Sortierung), **Board**, **Kalender** (Woche/Monat/Agenda)
@@ -89,6 +90,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 09.12.2026 | Quick-Add-Datumserweiterung (v0.9.7): explizite Daten (`15.12.`, `15.12.26`, optional `am`/`vom`; ohne Jahr → dieses Jahr, liegt es zurück → nächstes Jahr), relative Daten (`in 3 taggen`, `in 2 wochen`, `+2`, `nächsten Montag`); Parser-Robustheit: `Taggen` (Doppel-g) wird auch als Wiederholung erkannt, ungültige Zeiten/Daten (`31.02.`, `99:99`) verschwinden nicht mehr still aus dem Titel; +11 Tests (36/36 grün) |
 | 09.12.2026 | AppImage-Build mitgebaut: `scripts/build-appimage.sh` (lokal, → `releases/`) + `.github/workflows/release.yml` (bei jedem `v*`-Tag automatisch: Rust-Tests → AppImage → GitHub-Release); Doku + bump-version.sh entsprechend aktualisiert |
 | 09.12.2026 | Architektur-Nachbesserungen: gemeinsame Kernlogik in `web/shared.js` (Desktop+Mobile); Bugfixes `advanceRecurringTasks` (JS+Rust: Datum wurde nie auf heute/zukunft gezogen) und Rust `next_due` weekly (49-Tage-statt-7-Tage-Bug) + Subtask-Erbe bei Wiederholung; Boot-Race-Schutz (Lade-Overlay); CSP in beiden Prototypen + Tauri-Config; Headless-Tests im Repo (`tests/run.sh`: 25 UI + 6 Rust-Tests); `scripts/bump-version.sh` gegen Versions-Drift; Doku-Drift bereinigt |
 | 09.12.2026 | v0.9.7 (Umbruch): Projekt nach `~/Projekte/todo-app` verschoben; Struktur `web/` (Mockups) + `src-tauri/` (todo-core + Tauri-App); egui-Crate entfernt; Versionen vereinheitlicht (Web/Mobile/Tauri/Core = v0.9.7); Git-Tag v0.9.7; Pages-Root-Redirect auf `web/` |

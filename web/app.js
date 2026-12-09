@@ -191,6 +191,40 @@ function parseQuickAdd(raw) {
   let due = null, priority = null, listId = null;
   let repeat = null;
 
+  // Wochentags-Namen (deutsch + englisch) – für nackte Wochentage und „nächsten <Tag>"
+  const ALL_DAYS = Object.assign({}, WEEKDAYS, { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 });
+
+  // Relative Daten (VOR der Wiederholung, sonst matcht "in 3 taggen" den Repeat-Regex):
+  // "nächsten Montag" · "in 3 taggen" · "+2"
+  let relM;
+  if ((relM = title.match(new RegExp("\\s(?:am\\s+)?n(?:ä|ae)chste[ns]?\\s+(" + Object.keys(ALL_DAYS).join("|") + ")\\b", "i")))) {
+    // „nächsten Montag" → nächster Montag, strikt Zukunft (heute Montag → +7)
+    const target = ALL_DAYS[relM[1].toLowerCase()];
+    let diff = (target - new Date().getDay() + 7) % 7;
+    if (diff === 0) diff = 7;
+    due = fmtLocal(addDays(new Date(), diff));
+    hints.push({ type: "date", label: "Nächster " + relM[1][0].toUpperCase() + relM[1].slice(1) });
+    title = title.replace(relM[0], " ");
+  } else if ((relM = title.match(/\sin\s+(\d+)\s*(tagg?(?:e|en|es)?|woche(?:n)?|monat(?:e|en)?)\b/i))) {
+    // „in 3 taggen" / „in 2 wochen" / „in 1 monat" (Monate mit Clamping via nextDueDate)
+    const n = Math.max(1, parseInt(relM[1], 10));
+    const unit = relM[2].toLowerCase();
+    if (/tag/.test(unit)) due = fmtLocal(addDays(new Date(), n));
+    else if (/woche/.test(unit)) due = fmtLocal(addDays(new Date(), 7 * n));
+    else due = nextDueDate(todayStr(), { every: "monthly", n });
+    const unitWord = /tag/.test(unit) ? (n === 1 ? "Tag" : "Tagen")
+      : /woche/.test(unit) ? (n === 1 ? "Woche" : "Wochen")
+      : (n === 1 ? "Monat" : "Monaten");
+    hints.push({ type: "date", label: "In " + n + " " + unitWord });
+    title = title.replace(relM[0], " ");
+  } else if ((relM = title.match(/(?:^|\s)\+(\d{1,3})\b/))) {
+    // „+2" → in 2 Tagen
+    const n = Math.max(1, parseInt(relM[1], 10));
+    due = fmtLocal(addDays(new Date(), n));
+    hints.push({ type: "date", label: "In " + n + (n === 1 ? " Tag" : " Tagen") });
+    title = title.replace(relM[0], " ");
+  }
+
   // Wiederholung (Todoist-aehnliche Tokens):
   // "täglich" / "wöchentlich" / "monatlich" / "alle 3 wochen" / "jeden montag"
   const REP_DAYS = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6,
@@ -200,7 +234,7 @@ function parseQuickAdd(raw) {
   // deshalb hier die vollen Wortformen einzeln enumerieren.
   // Wortformen voll staendig enumerieren: (?:e|en|es)? deckt tag/tage/tagen ab;
   // "monate" braucht (?:e|en)?, da \b sonst zwischen t und e nicht greift.
-  if ((rm = title.match(/(?:^|\s)(?:alle\s+)?(\d+)\s*(tag(?:e|en|es)?|woche(?:n)?|monat(?:e|en)?)\b/i))) {
+  if ((rm = title.match(/(?:^|\s)(?:alle\s+)?(\d+)\s*(tagg?(?:e|en|es)?|woche(?:n)?|monat(?:e|en)?)\b/i))) {
     const n = parseInt(rm[1], 10);
     const unit = /tag/i.test(rm[2]) ? "daily" : /woche/i.test(rm[2]) ? "weekly" : "monthly";
     repeat = { every: unit, n: Math.max(1, n) };
@@ -243,32 +277,58 @@ function parseQuickAdd(raw) {
     return " ";
   });
 
+  // Explizites Datum: „15.12." / „15.12.26" / „15.12.2026" (optional mit am/vom).
+  // Bewusst VOR der Uhrzeit-Prüfung: „15.12." (mit Punkt dahinter) ist ein Datum,
+  // „15.12" (ohne) bleibt eine Uhrzeit (15:12).
+  const edM = title.match(/(?:^|\s)(?:am\s+|vom\s+)?(\d{1,2})\.(\d{1,2})\.(?:'?"?(\d{2,4}))?(?!\d)/);
+  if (edM && !due) {
+    const day = parseInt(edM[1], 10), mon = parseInt(edM[2], 10);
+    let year = edM[3] ? parseInt(edM[3], 10) : null;
+    if (year !== null && year < 100) year += 2000; // „26" → 2026
+    if (day >= 1 && day <= 31 && mon >= 1 && mon <= 12) {
+      if (year === null) {
+        // Ohne Jahr → dieses Jahr; liegt das schon zurück → nächstes Jahr (Todoist-Verhalten)
+        year = new Date().getFullYear();
+        if (fmtLocal(new Date(year, mon - 1, day)) < todayStr()) year++;
+      }
+      const dObj = new Date(year, mon - 1, day);
+      // Echtheits-Check (31.02. → ungültig → Token bleibt im Titel)
+      if (dObj.getMonth() === mon - 1 && dObj.getDate() === day) {
+        due = fmtLocal(dObj);
+        hints.push({ type: "date", label: String(day).padStart(2, "0") + "." + String(mon).padStart(2, "0") + "." + (edM[3] ? year : "") });
+        title = title.replace(edM[0], " ");
+      }
+    }
+  }
+
   // Uhrzeit: „14:30“, „14.30“ oder „um 14:30“ → Datum + Uhrzeit-Tooltip
+  // Ungültige Zeiten (z. B. „31.02“ von einem ungültigen Datum) bleiben im Titel stehen.
   const hm = title.match(/\s(?:um\s)?(\d{1,2})[:.](\d{2})\b/);
   let timeStr = null;
   if (hm) {
     const hh = parseInt(hm[1], 10), mm = parseInt(hm[2], 10);
-    if (hh < 24 && mm < 60) { timeStr = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); }
-    title = title.replace(hm[0], " ");
+    if (hh < 24 && mm < 60) {
+      timeStr = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+      title = title.replace(hm[0], " ");
+    }
   }
 
   // Datum: heute / morgen / übermorgen / englische + deutsche Wochentage
+  // (nur wenn kein explizites/relatives Datum gefunden – Reihenfolge: rel. > explizit > These/Wochentag)
   const dm = title.match(/\s(heute|morgen|übermorgen|today|tomorrow)\b/i);
   const dmNorm = dm && /today/i.test(dm[1]) ? "heute" : dm && /tomorrow/i.test(dm[1]) ? "morgen" : dm && dm[1];
-  if (dmNorm) {
+  if (dmNorm && !due) {
     const offset = dmNorm === "heute" ? 0 : dmNorm === "morgen" ? 1 : 2;
     due = fmtLocal(addDays(new Date(), offset));
     hints.push({ type: "date", label: dmNorm[0].toUpperCase() + dmNorm.slice(1) + (timeStr ? " " + timeStr : "") });
     title = title.replace(dm[0], " ");
-  } else {
-    const EN_DAYS = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
-    const allDays = Object.assign({}, WEEKDAYS, EN_DAYS);
-    const wKeys = Object.keys(allDays).join("|");
+  } else if (!due) {
+    const wKeys = Object.keys(ALL_DAYS).join("|");
     const wm = title.match(new RegExp("\\s(" + wKeys + ")\\b", "i"));
     if (wm) {
       const key = wm[1].toLowerCase();
-      const target = allDays[key];
-      const cur = new Date().getDay(); // JS-Index (So=0 … Sa=6), passend zu WEEKDAYS/EN_DAYS
+      const target = ALL_DAYS[key];
+      const cur = new Date().getDay(); // JS-Index (So=0 … Sa=6), passend zu ALL_DAYS
       let diff = (target - cur + 7) % 7;
       if (diff === 0) diff = 7; // „freitag“ Freitag = heute → nächsten Freitag
       due = fmtLocal(addDays(new Date(), diff));

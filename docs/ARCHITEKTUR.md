@@ -71,15 +71,20 @@ Zusätzlich im Repo: `docs/PROJECT.md`, `docs/ARCHITEKTUR.md`, `README.md`, `ind
 - **Semantik (alle Bausteine gleich):** Erledigt man eine wiederkehrende Aufgabe, wird die **nächste Instanz als neue Aufgabe erzeugt** (Kopie, neuer Ordner-Wert, ohne Subtasks/Kommentare), das Original bleibt erledigt. Überfällige Wiederholer werden beim Start/Laden auf das nächste zukünftige Datum "nachgezogen" (Guard: max. 366 Iterationen).
 - **Implementierung:** Einmal in `web/shared.js` (`nextDueDate`, `advanceRecurringTasks`, `repeatLabel`) und gespiegelt in `todo-core` (`next_due`, `advance_recurring`, `toggle`). Parität wird durch Tests erzwungen: `tests/run.sh` (JS) + `cargo test` (Rust, inkl. weekly-n-1/n-2 und advance-Fälle).
 
-### Prio-Syntax in Quick-Add (identisch Web + Rust)
+### Quick-Add-Syntax (natürliche Sprache, `parseQuickAdd` in `web/app.js`)
 ```
-Report morgen !2 #Arbeit
-→ Titel "Report", due = morgen, Prio 2 (dringend), Projekt "Arbeit"
-!heute | !morgen | !übermorgen   → Fälligkeit
-!0 !1 !2  bzw. !!                → Prio (!! = 2/dringend)
-#Projektname                     → List-Zuordnung (case-insensitive)
+Report @Arbeit #Report morgen !2 um 14:30 alle 3 wochen
+→ Titel "Report", due morgen, Prio 2 (dringend), Projekt "Arbeit", Label "Report", Zeit 14:30, Wiederholung "Alle 3 Wochen"
 ```
-(Rust: `parse_quick_add` in `main.rs`; JS: Quick-Add-Parsing in `events.js`.)
+- **Daten:** `heute`/`morgen`/`übermorgen` (+ englische Varianten) · nackte Wochentage (`freitag` → nächsten Freitag, strikt Zukunft) ·
+  `nächsten Montag` · relativ `in 3 taggen`/`in 2 wochen`/`in 1 monat` (Monate clamping-aware via `nextDueDate`) · `+2` (= in 2 Tagen) ·
+  explizit `15.12.`/`15.12.26`/`15.12.2026`, optional mit `am`/`vom` — ohne Jahr → dieses Jahr, liegt es zurück → nächstes Jahr;
+  Abgrenzung zur Uhrzeit: `15.12.` (Punkt dahinter) = Datum, `14.30` (ohne Punkt) = Uhrzeit. Ungültige Werte (`31.02.`, `99:99`) bleiben im Titel stehen.
+- **Priorität:** `!1`/`!2`/`!3` (Clamp auf 0–2) oder `*1`/`*2`
+- **Projekt:** `@Name` · **Label:** `#Name` (beides case-insensitive)
+- **Wiederholung:** `alle 3 wochen`/`jeden montag`/`täglich`/`wöchentlich`/`monatlich` (`jährlich` → wird als monatlich gewertet; das Modell kennt kein jährlich)
+- **Range:** relatives Datum > explizites Datum > heute/morgen > Wochentag (erste Übereinstimmung gewinnt). Tokens werden aus dem Titel entfernt; beim Tippen erscheinen Live-Hints (`renderQuickHints` in `events.js`).
+- Die Rust-Seite hat **kein** Quick-Add-Parsing (`todo-core` = reines Datenmodell + Logik).
 
 ---
 
@@ -103,10 +108,10 @@ Report morgen !2 #Arbeit
 - Dark Mode via `[data-theme="dark"]` auf `<html>`/`body`.
 
 ### Code-Map `app.js` (Funktionen, ohne Zeilennummern – die driften)
-`seedState`, `save` (localStorage + Tauri-Blob), `toggleTask` (Erzeugt nächste Wiederholungs-Instanz + Toast mit Undo, 6 s), `render` (View-Switching), `renderListBody`, `renderBoard`, `renderCalendar`, `renderSidebar`, `selectedTaskIds` (Bulk-Helfer), `migrateState` (SCHEMA_VERSION-Hook für künftige Migrationen). **Gemeinsame Helfer (`uid`, Datums-Helper, `nextDueDate`, `repeatLabel`, `advanceRecurringTasks`, Wochentags-/Monats-Namen) liegen in `shared.js`.** Test-/Debug-Hook: `window.__todo`.
+`seedState`, `save` (localStorage + Tauri-Blob), `parseQuickAdd` (natürliche Spracherfassung: Daten/relative Daten/@Projekt/#Label/!Prio/Wiederholung – s. §3), `toggleTask` (Erzeugt nächste Wiederholungs-Instanz + Toast mit Undo, 6 s), `render` (View-Switching), `renderListBody`, `renderBoard`, `renderCalendar`, `renderSidebar`, `selectedTaskIds` (Bulk-Helfer), `migrateState` (SCHEMA_VERSION-Hook für künftige Migrationen). **Gemeinsame Helfer (`uid`, Datums-Helper, `nextDueDate`, `repeatLabel`, `advanceRecurringTasks`, Wochentags-/Monats-Namen) liegen in `shared.js`.** Test-/Debug-Hook: `window.__todo`.
 
 ### Code-Map `events.js`
-Editor auf/zu (`editingId`), Quick-Add-Parsing + Hints, Bulk-Aktionen, Kommentare (`renderComments`), Projekt-Dialog inkl. Symbol-Picker, Label-Handling, Event-Delegation, `bootApp` (Lade-Overlay als Race-Schutz unter Tauri).
+Editor auf/zu (`editingId`), Quick-Add-Hints + Submit (`renderQuickHints`; Parsing steckt in `app.js`), Bulk-Aktionen, Kommentare (`renderComments`), Projekt-Dialog inkl. Symbol-Picker, Label-Handling, Event-Delegation, `bootApp` (Lade-Overlay als Race-Schutz unter Tauri).
 
 ---
 
