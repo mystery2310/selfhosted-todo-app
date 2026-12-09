@@ -172,7 +172,8 @@ pub fn next_due(due: Option<&str>, r: &Repeat) -> Option<String> {
     let n = r.n.max(1) as i64;
     let d = match r.every.as_str() {
         "weekly" => {
-            let mut d = base + chrono::Duration::weeks(7 * n);
+            // Achtung: days(7*n), nicht weeks(7*n) – JS-Parität: addDays(base, 7*n)
+            let mut d = base + chrono::Duration::days(7 * n);
             if !r.weekdays.is_empty() {
                 for _ in 0..40 {
                     if r.weekdays
@@ -476,6 +477,7 @@ impl Store {
                     next.id = new_id();
                     next.due = Some(nd);
                     next.done = false;
+                    next.subtasks = vec![]; // Semantik wie Prototyp: ohne Subtasks
                     next.ord = self.max_ord()? + 1.0;
                     next.created = date_to_str(today());
                     self.save_task(&next)?;
@@ -485,7 +487,8 @@ impl Store {
         self.save_task(&t)
     }
 
-    /// Überfällige Wiederholer beim Start nachziehen (Port von advanceRecurringTasks)
+    /// Überfällige Wiederholer beim Start nachziehen (Port von advanceRecurringTasks):
+    /// auf das nächste Datum klettern, bis heute/zukunft erreicht ist (Guard: 366).
     pub fn advance_recurring(&self) -> SqlResult<()> {
         let today = date_to_str(today());
         for t in self.all_tasks()? {
@@ -498,13 +501,13 @@ impl Store {
             let mut guard = 0;
             while cur < today && guard < 366 {
                 match next_due(Some(&cur), rep) {
-                    Some(nd) if nd < today => cur = nd,
-                    _ => break,
+                    Some(nd) => cur = nd, // Nächstes Datum immer übernehmen (auch heute/zukunft)
+                    None => break,
                 }
                 guard += 1;
             }
-            if cur < today {
-                continue;
+            if cur == *due || cur < today {
+                continue; // nichts bewegt (Sollte nicht passieren) – alten Stand behalten
             }
             let mut t = t;
             t.due = Some(cur);
@@ -602,7 +605,7 @@ mod tests {
             ord: 1.0,
             created: date_to_str(today()),
             labels: vec![],
-            subtasks: vec![],
+            subtasks: vec![Subtask { id: new_id(), title: "altsystem".into(), done: false }],
             repeat: Some(rep),
         };
         s.save_task(&t).unwrap();
@@ -611,6 +614,7 @@ mod tests {
         assert_eq!(tasks.len(), 2);
         let next = tasks.iter().find(|x| !x.done).unwrap();
         assert_eq!(next.due.as_deref(), Some(add_days(1).as_str()));
+        assert!(next.subtasks.is_empty(), "nächste Instanz darf keine Subtasks erben");
     }
 
     #[test]
@@ -619,5 +623,67 @@ mod tests {
         let r = Repeat { every: "monthly".into(), n: 1, weekdays: vec![] };
         let nd = next_due(Some("2026-01-31"), &r).unwrap();
         assert_eq!(nd, "2026-02-28");
+    }
+
+    #[test]
+    fn next_due_weekly_n1_and_n2() {
+        // Wöchentlich: +7 Tage (n=1) bzw. +14 Tage (n=2) – JS-Parität (addDays(base, 7*n))
+        let r1 = Repeat { every: "weekly".into(), n: 1, weekdays: vec![] };
+        assert_eq!(next_due(Some("2026-12-07"), &r1).unwrap(), "2026-12-14");
+        let r2 = Repeat { every: "weekly".into(), n: 2, weekdays: vec![] };
+        assert_eq!(next_due(Some("2026-12-07"), &r2).unwrap(), "2026-12-21");
+    }
+
+    #[test]
+    fn advance_recurring_moves_overdue_to_today() {
+        // Täglich, gestern fällig => nach advance: heute (nicht auf altem Datum kleben bleiben)
+        let s = tmp_store();
+        let rep = Repeat { every: "daily".into(), n: 1, weekdays: vec![] };
+        let yesterday = add_days(-1);
+        let t = Task {
+            id: new_id(),
+            title: "Überfällig".into(),
+            description: String::new(),
+            list_id: None,
+            due: Some(yesterday.clone()),
+            time: None,
+            priority: 1,
+            done: false,
+            ord: 1.0,
+            created: date_to_str(today()),
+            labels: vec![],
+            subtasks: vec![],
+            repeat: Some(rep),
+        };
+        s.save_task(&t).unwrap();
+        s.advance_recurring().unwrap();
+        let t2 = s.get_task(&t.id).unwrap().unwrap();
+        assert_eq!(t2.due.as_deref(), Some(date_to_str(today()).as_str()));
+    }
+
+    #[test]
+    fn advance_recurring_weekly_climbs_multiple_steps() {
+        // Wöchentlich, 15 Tage überfällig => -15 +7 +7 +7 = +6 (erstes Datum ab heute)
+        let s = tmp_store();
+        let rep = Repeat { every: "weekly".into(), n: 1, weekdays: vec![] };
+        let t = Task {
+            id: new_id(),
+            title: "Wochen-Abo".into(),
+            description: String::new(),
+            list_id: None,
+            due: Some(add_days(-15)),
+            time: None,
+            priority: 1,
+            done: false,
+            ord: 1.0,
+            created: date_to_str(today()),
+            labels: vec![],
+            subtasks: vec![],
+            repeat: Some(rep),
+        };
+        s.save_task(&t).unwrap();
+        s.advance_recurring().unwrap();
+        let t2 = s.get_task(&t.id).unwrap().unwrap();
+        assert_eq!(t2.due.as_deref(), Some(add_days(6).as_str()));
     }
 }
