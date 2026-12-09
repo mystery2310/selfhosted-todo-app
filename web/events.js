@@ -1124,17 +1124,28 @@ function startApp(persistedJson) {
 }
 
 // Die App startet IMMER sofort (localStorage/Seed). Unter Tauri wird der
-// Zustand anschliessend async aus SQLite nachgeladen und die UI gerendert,
-// sobald die Daten da sind - so kann ein hängiger IPC die Bedienung nie
-// blockieren (das war der "v0.8.3, keine Buttons"-Bug).
+// Zustand anschliessend async aus SQLite nachgeladen.
+// Race-Schutz: Bis der SQLite-State da ist, blockiert ein leichtes Overlay
+// die Bedienung – so kann ein Nutzer-Edit nicht mehr vom spaeteren
+// initState() ueberschrieben werden. Ein hängender IPC blockiert nie ewig
+// (v0.8.3-Lektion): nach 1,5 s verschwindet das Overlay und die App bleibt
+// voll bedienbar; der spaetestens eintreffende State wird dann angewendet.
 function bootApp() {
   startApp(null);
-  if (window.todoBackendLoad) {
-    window.todoBackendLoad(function (json) {
-      initState(json);
-      render();
-    });
-  }
+  if (!window.todoBackendLoad) return;
+  const veil = document.createElement("div");
+  veil.id = "todo-boot-veil";
+  veil.style.cssText = "position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;" +
+    "background:var(--bg,#f4f4f5);opacity:.94;font:14px system-ui;color:var(--text-dim,#71717a)";
+  veil.textContent = "Lade gespeicherte Daten…";
+  document.body.appendChild(veil);
+  const drop = () => veil.remove();
+  setTimeout(drop, 1500);
+  window.todoBackendLoad(function (json) {
+    drop();
+    initState(json);
+    render();
+  });
 }
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", bootApp);
