@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.6";
+window.APP_VERSION = "v0.9.7";
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -115,10 +115,11 @@ function advanceRecurringTasks() {
 }
 // Abhaken: normale Aufgabe => done; wiederholende => naechste Instanz entsteht
 function toggleTask(task) {
+  let copy = null; // bei Wiederholern: neu erzeugte Instanz – als Rückgabe für Undos (z. B. Bulk-Erledigt)
   if (!task.done) {
     if (task.repeat) {
       const nd = nextDueDate(task.due, task.repeat);
-      const copy = JSON.parse(JSON.stringify(task));
+      copy = JSON.parse(JSON.stringify(task));
       copy.id = uid();
       copy.due = nd || task.due;
       copy.done = false;
@@ -225,7 +226,7 @@ function isInView(task) {
   if (state.view === "all") return true;
   if (state.view === "inbox") return !task.listId;
   if (state.view === "today") return task.due === todayStr();
-  if (state.view === "upcoming") return true; // Geplant: alles, inkl. Aufgaben ohne Datum
+  if (state.view === "upcoming") return !!task.due && task.due >= todayStr(); // Geplant (Todoist-Modell): nur datierte Aufgaben, heute + Zukunft
   if (state.view === "overdue") return task.due && task.due < todayStr();
   return task.listId === state.view; // eigenes Projekt
 }
@@ -267,9 +268,9 @@ function parseQuickAdd(raw) {
     title = title.replace(rm[0], " ");
   }
 
-  // Priorität: !1 / !2 / !3 oder *1 / *2 / *3
+  // Priorität: !1 / !2 / *1 / *2 — Clamp auf das Modell 0–2 (Keine/Wichtig/Dringend); !3/*3 → Dringend
   title = title.replace(/\s[!*](\d)\b/g, (m, p) => {
-    priority = Math.max(0, Math.min(3, parseInt(p, 10)));
+    priority = Math.max(0, Math.min(2, parseInt(p, 10)));
     hints.push({ type: "prio", label: priority === 2 ? "Dringend" : priority === 1 ? "Wichtig" : "Keine" });
     return " ";
   });
@@ -300,7 +301,7 @@ function parseQuickAdd(raw) {
   let timeStr = null;
   if (hm) {
     const hh = parseInt(hm[1], 10), mm = parseInt(hm[2], 10);
-    if (hh < 24 && mm < 60) { timeStr = String(hh).padStart(2, "0") + ":" + mm; }
+    if (hh < 24 && mm < 60) { timeStr = String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); }
     title = title.replace(hm[0], " ");
   }
 
@@ -320,7 +321,7 @@ function parseQuickAdd(raw) {
     if (wm) {
       const key = wm[1].toLowerCase();
       const target = allDays[key];
-      const cur = (new Date().getDay() + 6) % 7; // Mo=0 … So=6
+      const cur = new Date().getDay(); // JS-Index (So=0 … Sa=6), passend zu WEEKDAYS/EN_DAYS
       let diff = (target - cur + 7) % 7;
       if (diff === 0) diff = 7; // „freitag“ Freitag = heute → nächsten Freitag
       due = fmtLocal(addDays(new Date(), diff));
@@ -436,7 +437,7 @@ function renderSidebar() {
   $("#countAll").textContent = open.length || "";
   $("#countInbox").textContent = open.filter(t => !t.listId).length || "";
   $("#countToday").textContent = open.filter(t => t.due === todayStr()).length || "";
-  $("#countUpcoming").textContent = open.filter(t => t.due).length || "";
+  $("#countUpcoming").textContent = open.filter(t => t.due && t.due >= todayStr()).length || ""; // = Geplant-View (Todoist-Modell)
   $("#countOverdue").textContent = open.filter(t => t.due && t.due < todayStr()).length || "";
 
   // Projekte-Navigation
@@ -919,7 +920,9 @@ function buildNoDateColumn(undated) {
   return col;
 }
 
-// Aufgaben für den Kalender (Suche wirkt auch hier; erledigte bleiben sichtbar)
+// Aufgaben für den Kalender (Suche wirkt auch hier; erledigte bleiben sichtbar).
+// Hinweis (Entscheidung v0.9.7): Prio-/Label-Filter wirken bewusst NICHT im Kalender –
+// der Kalender ist die datumsbezogene Gesamtansicht, Filter bleiben listenbezogen.
 function calTasks() {
   let list = state.tasks;
   if (searchQuery) {
@@ -928,11 +931,6 @@ function calTasks() {
       t.title.toLowerCase().includes(q) || (t.desc || "").toLowerCase().includes(q));
   }
   return list;
-}
-
-// Schnell-Hinzufügen mit Datum vorbelegt (analog Todoist: Tag anklicken)
-function quickAdd(iso) {
-  if ($("#newDue")) $("#newDue").value = iso;
 }
 
 function calChip(task) {
@@ -1049,7 +1047,7 @@ function calColumn(label, tasks, isOverdue, isToday, iso) {
       '<span class="dt-chev' + (open ? " open" : "") + '">▾</span>';
     btn.onclick = () => {
       state.doneCols = state.doneCols || {};
-      state.doneCols[iso] = !state.doneCols[iso];
+      state.doneCols[iso] = !open; // Toggle relativ zum aktuell gerenderten Zustand (sonst 2 Klicks nötig)
       save(); render();
     };
     sep.appendChild(btn);
@@ -1272,7 +1270,7 @@ function taskEl(task) {
   if (task.priority > 0) {
     const p = document.createElement("span");
     p.className = "tag prio-" + task.priority;
-    p.title = "Priorität " + (task.priority === 2 ? "4 (rot, dringend)" : "3 (orange, wichtig)");
+    p.title = task.priority === 2 ? "Dringend" : "Wichtig";
     p.textContent = "⚑";
     prioSlot.appendChild(p);
   }

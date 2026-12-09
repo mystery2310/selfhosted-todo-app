@@ -95,9 +95,12 @@ $("#selectModeBtn").onclick = () => {
 $("#bulkDone").onclick = () => {
   const tasks = selectedTasks().filter(t => !t.done);
   if (!tasks.length) return;
-  tasks.forEach(t => { if (t.repeat) toggleTask(t); else t.done = true; });
+  const copies = []; // bei Wiederholern erzeugte neue Instanz – der Undo muss sie entfernen
+  tasks.forEach(t => { if (t.repeat) { const c = toggleTask(t); if (c) copies.push(c); } else t.done = true; });
   clearSelection();
   showToast(tasks.length + " Aufgabe(n) erledigt", () => {
+    const copyIds = new Set(copies.map(c => c.id));
+    state.tasks = state.tasks.filter(x => !copyIds.has(x.id));
     tasks.forEach(t => { const x = state.tasks.find(y => y.id === t.id); if (x) x.done = false; });
     save(); render();
   });
@@ -107,6 +110,7 @@ $("#bulkDue").onchange = e => {
   const v = e.target.value;
   if (v === "") return;
   const tasks = selectedTasks();
+  const snapshot = tasks.map(t => ({ id: t.id, due: t.due })); // alte Termine für den Undo
   tasks.forEach(t => {
     if (v === "clear") t.due = null;
     else t.due = fmtLocal(addDays(new Date(), parseInt(v, 10)));
@@ -114,7 +118,7 @@ $("#bulkDue").onchange = e => {
   e.target.value = "";
   save(); render();
   showToast(tasks.length + " Aufgabe(n): Datum gesetzt", () => {
-    tasks.forEach(t => { const x = state.tasks.find(y => y.id === t.id); if (x) x.due = null; });
+    snapshot.forEach(s => { const x = state.tasks.find(y => y.id === s.id); if (x) x.due = s.due; });
     save(); render();
   });
 };
@@ -123,9 +127,14 @@ $("#bulkPrio").onchange = e => {
   const v = e.target.value;
   if (v === "") return;
   const tasks = selectedTasks();
+  const snapshot = tasks.map(t => ({ id: t.id, priority: t.priority }));
   tasks.forEach(t => { t.priority = parseInt(v, 10) || 0; });
   e.target.value = "";
   save(); render();
+  showToast(tasks.length + " Aufgabe(n): Priorität gesetzt", () => {
+    snapshot.forEach(s => { const x = state.tasks.find(y => y.id === s.id); if (x) x.priority = s.priority; });
+    save(); render();
+  });
 };
 
 $("#bulkDelete").onclick = async () => {
