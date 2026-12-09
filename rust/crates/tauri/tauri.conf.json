@@ -24,6 +24,26 @@
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": [
+      "appimage"
+    ],
+    "category": "Utility",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libgtk-3-0",
+          "libwebkit2gtk-4.1-0",
+          "libayatana-appindicator3-1"
+        ]
+      },
+      "appimage": {
+        "files": {},
+        "bundleMediaFramework": false
+      }
+    },
+    "icon": [
+      "icons/icon.png"
+    ]
   }
 }
