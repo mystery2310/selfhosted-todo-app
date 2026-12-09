@@ -12,7 +12,7 @@
 |---|---|
 | GitHub-Repo | `https://github.com/mystery2310/selfhosted-todo-app.git` (Branch `main`) |
 | Arbeitskopie | **Dieser Ordner** (`~/Projekte/todo-app`, verschoben am 09.12.2026 von `…/sandbox/todo-app`) – HIER arbeiten |
-| Letzter lokaler Commit | v0.9.7-Stand (Umbruch `web/` + `src-tauri/`, egui-Crate entfernt) – Details in `git log` |
+| Letzter lokaler Commit | v0.9.7-Stand + Architektur-Nachbesserungen (shared.js, Tests, CSP) – Details in `git log` |
 | Nicht gepusht | Kompletter v0.9.7-Stand inkl. Umbruch vs. `origin/main` – bleibt lokal bis zur expliziten Bestätigung |
 
 **Harte Regeln für jeden Agenten:**
@@ -28,11 +28,13 @@
 
 | # | Baustein | Dateien | Stack | Status |
 |---|---|---|---|---|
-| 1 | **Desktop-Web-Prototyp** | `web/todo-prototyp.html`, `web/app.js` (~1380 Z.), `web/events.js` (~1130 Z.), `web/app.css` | Vanilla JS, kein Build, localStorage | v0.9.7, reifer Stand, Feature-Referenz |
-| 2 | **Mobile-Web-Prototyp** | `web/mobile-prototyp.html`, `web/mobile.js` (~780 Z.), `web/mobile.css` | Vanilla JS, Material Design 3, eigener Storage-Key | v0.9.7 |
+| 1 | **Desktop-Web-Prototyp** | `web/todo-prototyp.html`, `web/app.js`, `web/events.js`, `web/app.css` | Vanilla JS, kein Build, localStorage | v0.9.7, reifer Stand, Feature-Referenz |
+| 2 | **Mobile-Web-Prototyp** | `web/mobile-prototyp.html`, `web/mobile.js`, `web/mobile.css` | Vanilla JS, Material Design 3, eigener Storage-Key | v0.9.7 |
+| – | **Gemeinsame Kernlogik** | `web/shared.js` (IDs, Datums-Helper, Repeat-Normalisierung, `nextDueDate`, `repeatLabel`, `advanceRecurringTasks`) | Vanilla JS, klassisches Script (file://-tauglich) | Single Source of Truth für 1+2; Rust-Parität in todo-core |
 | 3 | **Tauri-Desktop-App** | `src-tauri/` (Cargo-Workspace: `crates/core` + `crates/tauri`) | Rust, Tauri 2 (WebView), rusqlite (bundled) | v0.9.7, funktionsfähig |
 
 Die Web-Prototypen sind die **Design- und Feature-Referenz**: Die Tauri-App bettet die Desktop-Web-UI direkt ein (WebView) und persistent den Zustand über eine IPC-Brücke in SQLite.
+Gemeinsame Logik (IDs/Datum/Repeat) liegt seit v0.9.7 in `web/shared.js` – beide Prototypen laden sie als erstes `<script>`; die Demo-Seeds bleiben bewusst je Prototyp eigenständig.
 Zusätzlich im Repo: `docs/PROJECT.md`, `docs/ARCHITEKTUR.md`, `README.md`, `index.html` (Pages-Redirect auf `web/`).
 
 ---
@@ -67,6 +69,7 @@ Zusätzlich im Repo: `docs/PROJECT.md`, `docs/ARCHITEKTUR.md`, `README.md`, `ind
 ```
 - `n > 1` → "Alle n Tage/Wochen/Monate"; wöchentlich kann Wochentage haben.
 - **Semantik (alle Bausteine gleich):** Erledigt man eine wiederkehrende Aufgabe, wird die **nächste Instanz als neue Aufgabe erzeugt** (Kopie, neuer Ordner-Wert, ohne Subtasks/Kommentare), das Original bleibt erledigt. Überfällige Wiederholer werden beim Start/Laden auf das nächste zukünftige Datum "nachgezogen" (Guard: max. 366 Iterationen).
+- **Implementierung:** Einmal in `web/shared.js` (`nextDueDate`, `advanceRecurringTasks`, `repeatLabel`) und gespiegelt in `todo-core` (`next_due`, `advance_recurring`, `toggle`). Parität wird durch Tests erzwungen: `tests/run.sh` (JS) + `cargo test` (Rust, inkl. weekly-n-1/n-2 und advance-Fälle).
 
 ### Prio-Syntax in Quick-Add (identisch Web + Rust)
 ```
@@ -84,7 +87,7 @@ Report morgen !2 #Arbeit
 
 - **Kein Build, kein Bundler, kein Framework.** Reines Vanilla-JS, direkt im Browser geöffnet.
 - **Persistenz:** `localStorage` via `save()`/`STORAGE_KEY` in `app.js` (Demo-Seed bei leerem Storage).
-- **Version im Footer:** `window.APP_VERSION` (aktuell v0.9.7; GitHub-Stand: v0.9.6).
+- **Version im Footer:** `window.APP_VERSION` – für alle Bausteine konsistent gesetzt per `scripts/bump-version.sh` (Gleichheit geprüft durch `tests/run.sh`).
 
 ### Views (`state.mode`: `list` | `board` | `calendar`)
 - **Liste:** Zeilen im Todoist-Stil (Checkbox | Titel | Beschreibung | ⚑ | Datum | Projekt | Labels), Spaltenbreiten resizebar (`state.colWidths`), Kopfzeilen-Sortierung (`state.sortCol`: prio/due/proj/labels/created, `state.sortDir`), Drag&Drop-Reorder (`el.draggable`, `dragId`), getrennte "Erledigt"-Sektion.
@@ -100,23 +103,24 @@ Report morgen !2 #Arbeit
 - Dark Mode via `[data-theme="dark"]` auf `<html>`/`body`.
 
 ### Code-Map `app.js` (Funktionen, ohne Zeilennummern – die driften)
-`seedState`, `save`, `advanceRecurringTasks`, `nextDueDate`, `toggleTask` (Erzeugt nächste Wiederholungs-Instanz + Toast mit Undo, 6 s), `render` (View-Switching), `renderListBody`, `renderBoard`, `renderCalendar`, `renderSidebar`, `selectedTaskIds` (Bulk-Helfer), Datum-Formatierung (`FULL_DAYS`, `MONTH_NAMES`, …).
+`seedState`, `save` (localStorage + Tauri-Blob), `toggleTask` (Erzeugt nächste Wiederholungs-Instanz + Toast mit Undo, 6 s), `render` (View-Switching), `renderListBody`, `renderBoard`, `renderCalendar`, `renderSidebar`, `selectedTaskIds` (Bulk-Helfer), `migrateState` (SCHEMA_VERSION-Hook für künftige Migrationen). **Gemeinsame Helfer (`uid`, Datums-Helper, `nextDueDate`, `repeatLabel`, `advanceRecurringTasks`, Wochentags-/Monats-Namen) liegen in `shared.js`.** Test-/Debug-Hook: `window.__todo`.
 
 ### Code-Map `events.js`
-Editor auf/zu (`editingId`), Quick-Add-Parsing + Hints, Bulk-Aktionen, Kommentare (`renderComments`), Projekt-Dialog inkl. Symbol-Picker, Label-Handling, Event-Delegation.
+Editor auf/zu (`editingId`), Quick-Add-Parsing + Hints, Bulk-Aktionen, Kommentare (`renderComments`), Projekt-Dialog inkl. Symbol-Picker, Label-Handling, Event-Delegation, `bootApp` (Lade-Overlay als Race-Schutz unter Tauri).
 
 ---
 
 ## 5. Mobile-Web-Prototyp (`mobile-prototyp.html` + `mobile.js` + `mobile.css`)
 
 - **Absichtlich eigenständig** von `app.js`/`events.js` – Desktop-Prototyp bleibt unberührt.
-- `window.APP_VERSION = "m-v1.0"` · `STORAGE_KEY = "todo-mobile-v1"` (eigener Speicher, Demo-Seed: Privat 🏠 / Arbeit 💼 / Urlaub 🏖️).
+- `window.APP_VERSION = "v0.9.7"` (wie Desktop, gesetzt per `scripts/bump-version.sh`) · `STORAGE_KEY = "todo-mobile-v1"` (eigener Speicher, Demo-Seed: Privat 🏠 / Arbeit 💼 / Urlaub 🏖️).
 - **MD3-Shell:** Top AppBar, **Bottom-Nav** (`data-nav`): Heute / Geplant / Projekte / Mehr. FAB "+" → Editor-Sheet.
 - **Navigation:** `state.view` = `today` | `upcoming` | `projects` | `project:<id>` | `more`. Zurück-Button nur in Projekt-Detail.
 - **Bottom Sheets** (MD3): generisches `openSheet`/`closeSheet` mit `stack` (Navigations-Historie); Task-Editor mit Due/Labels/Subtasks/Kommentaren.
 - **Wischgesten** auf Task-Cards (`attachSwipe`, Touch-Events, Clamping ±96 px): **rechts > 64 px = erledigt toggle, links < −64 px = löschen**. Snackbar mit Undo bei Wiederholung.
 - Ripple-Effekt (MD3) per `pointerdown`-Delegation, Theme-Toggle (`state.theme`, `meta[name=theme-color]`: hell `#f3edf7` / dunkel `#141218`), Suche (ein-/ausblendbar), Filter-Chips, Bulk-Auswahl (`Set`), JSON-Export, Demo-Reset.
-- **Unterschiede zu Desktop:** kein Board/Kalender; Wiederholung simpler (`repeat` als String oder `{n}`-Objekt); Kommentare ja.
+- **Gemeinsame Logik:** `shared.js` (uid, Datums-Helper, `nextDueDate`, `repeatLabel`); `repeatT` ist ein Alias auf `repeatLabel`. Alt-Formen (`repeat` als String oder `{n}`-Objekt) werden via `normalizeRepeat` abwärtskompatibel normalisiert. Überfällige Wiederholer werden beim Laden nachgezogen (Semantik wie Desktop). Test-Hook: `window.__todo` (State, `advance()`, `repeatT`).
+- **Unterschiede zu Desktop:** kein Board/Kalender; eigener MD3-Shell + Storage-Key. Kommentare ja.
 
 ---
 
@@ -156,7 +160,7 @@ cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 ### 6.4 `todo-tauri` (`crates/tauri/src/main.rs`) – App-Prinzip
 - **Kein eigenes UI in Rust:** Das WebView lädt `dist/index.html` (= `web/todo-prototyp.html`); die gesamte Logik steckt in `web/app.js`/`web/events.js`.
 - **IPC:** `web/bridge.js` ruft `window.__TAURI__.invoke` auf; `main.rs` stellt `load_state`/`save_state` bereit (gesamter App-State als JSON-Blob in SQLite, `Mutex<todo_core::Store>`).
-- **Boot:** Die App startet sofort aus localStorage/Seed; der SQLite-State wird asynchron nachgeladen (blockiert die Bedienung nie – s. `bootApp()` in `web/events.js`).
+- **Boot:** Die App startet sofort aus localStorage/Seed; der SQLite-State wird asynchron nachgeladen. **Race-Schutz:** Bis der State angewendet ist, blockiert ein leichtes Lade-Overlay die Bedienung (sonst könnten Nutzer-Edits im Lade-Fenster vom späten `initState()` überschrieben werden). Bei hängendem IPC verschwindet das Overlay nach 1,5 s – blockiert wird nie ewig (v0.8.3-Lektion; s. `bootApp()` in `web/events.js`).
 
 ### 6.5 Stand der Tauri-App (v0.9.7)
 - Die Desktop-Features sind die Web-UI selbst (WebView) → Feature-Parität mit dem Desktop-Prototyp.
@@ -191,7 +195,19 @@ cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 
 ---
 
-## 8. Projekt-Historie & Chat-Struktur (Kurzform; Details in `docs/PROJECT.md`)
+## 8. Tests, Tooling & Härtung (seit v0.9.7)
+
+- **UI-Regressionstests:** `bash tests/run.sh` – Versions-Konsistenz-Check + 25 Headless-Tests beider Prototypen (Chromium über `http.server`). Harness: `tests/headless.html`. Umgebungsvariablen: `PORT`, `CHROMIUM`, `TMPDIR`.
+- **Rust-Tests:** `cd src-tauri && cargo test` – 6 Tests in todo-core (Seed/Toggle, Wiederholung ohne Subtask-Erbe, Monats-Clamping, weekly n=1/n=2, advance-recurring ×2).
+- **Test-Hooks:** `window.__todo` in app.js/mobile.js (State-Zugriff, `advance()`, `repeatT`). nötig weil die CSP kein `eval` zulässt und const/let-Globals keine Window-Properties sind.
+- **Version:** `scripts/bump-version.sh X.Y.Z` setzt alle 5 Stellen (app.js, mobile.js, 2× Cargo.toml, tauri.conf.json) auf einmal; `tests/run.sh` prüft die Gleichheit. Danach: PROJECT.md-Changelog + `git tag -a v<X.Y.Z>`.
+- **CSP:** Beide Prototypen (Meta-Tag) + `tauri.conf.json` mit `script-src 'self'` (`'unsafe-inline'` nur für Styles, da JS style-Attribute setzt).
+- **Schema-Version:** `SCHEMA_VERSION` + `migrateState()` (app.js) bzw. `state.schema` (mobile.js) als Hook für künftige Shape-Migrationen von localStorage/SQLite-Blob.
+- **Bewusst vertagt:** Blob→strukturierte SQLite-Persistenz in der Tauri-App (todo-core-Tabellen werden von der App noch nicht genutzt – nur der `app`-Blob). Sinnvoll erst **vor Chat #1 (Backend)**, weil dann das Datenmodell feststeht (prio 0-2 im UI vs. 0-3 im Schema-Entwurf, users/tags).
+
+---
+
+## 9. Projekt-Historie & Chat-Struktur (Kurzform; Details in `docs/PROJECT.md`)
 
 - Konzept **v0.1** (Chat #0): MVP = Task-CRUD, Listen, Fälligkeit, Prio, Suche/Filter, Drag&Drop, Single-User. Später: Multi-User, Tags, API-Tokens. **Keine native Mobile App** im Scope (Mobile-Prototyp ist Web/MD3, kein "App").
 - Chat-Aufteilung: #0 Konzept · #1 Backend · #2 UI · #3 Docker · #4 Polish · #RustGUI (→ Rust-Core; egui-Setup mit v0.9.7 durch Tauri-App ersetzt).
@@ -200,14 +216,13 @@ cargo run -p todo-tauri        # Entwicklungslauf (WebView-Fenster)
 
 ---
 
-## 9. Offene Punkte (Nächste Schritte)
+## 10. Offene Punkte (Nächste Schritte)
 
-1. **Push-Freigabe** für lokalen Stand (v0.9.7 + Mobile + Rust) – nur mit explizitem OK des Nutzers.
-2. **Mobile-Prototyp Review** (Nutzer-testet `http://localhost:8788/mobile-prototyp.html`), dann evtl. Push.
-3. **Backend** (Chat #1): REST-API + SQLite nach Schema aus §8; Auth (Single-User → später Multi-User).
+1. **Push-Freigabe** für lokalen Stand (v0.9.7 + Umbruch + Architektur-Nachbesserungen) – nur mit explizitem OK des Nutzers.
+2. **Mobile-Prototyp Review** (Nutzer-testet `http://localhost:8788/web/mobile-prototyp.html`), dann evtl. Push.
+3. **Backend** (Chat #1): REST-API + SQLite; **vorher Datenmodell-Abgleich** (prio 0-2 im UI vs. 0-3 im Schema-Entwurf, users/tags) – danach ggf. Blob→strukturierte Persistenz (§8).
 4. **Docker-Image** (Chat #3): Web-Prototyp + Backend bündeln.
 5. **Rust-Lücken** (§6.5) schließen, sobald Final-Entscheidung Rust vs. Web steht.
-6. `_zoomtb.html` entfernen (nicht referenziert).
 
 ---
 

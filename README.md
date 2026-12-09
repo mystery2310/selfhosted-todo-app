@@ -49,7 +49,10 @@ Alternativ lokal:
 ```
 todo-app/
 ├── web/          # Web-Prototypen: Desktop (todo-prototyp.html) + Mobile (mobile-prototyp.html)
+│                 # + gemeinsame Kernlogik (shared.js)
 ├── src-tauri/    # Tauri-Desktop-App (Cargo-Workspace: todo-core + todo-tauri)
+├── tests/        # Headless-Regressionstests (bash tests/run.sh)
+├── scripts/      # Release-Helfer (bump-version.sh)
 ├── docs/         # PROJECT.md (Projektspeicher) · ARCHITEKTUR.md
 └── index.html    # GitHub-Pages-Redirect auf web/
 ```
@@ -58,6 +61,15 @@ Die **Tauri-App** (`src-tauri/`) bettet dieselbe Desktop-Web-UI in ein natives F
 und persistent den Zustand über eine IPC-Brücke in SQLite (`todo-core`).
 Bauen: `cd src-tauri && cargo build --release` – Bundling (AppImage/Deb) mit `cargo install tauri-cli` + `cargo tauri build`.
 Der alte egui-Crate wurde mit v0.9.7 entfernt.
+
+## ✅ Tests
+
+```bash
+bash tests/run.sh           # 25 Headless-UI-Tests + Versions-Konsistenz (benötigt Chromium + python3)
+cd src-tauri && cargo test  # 6 Rust-Tests (todo-core)
+```
+
+Versionen aller Bausteine auf einmal ändern: `scripts/bump-version.sh X.Y.Z`.
 
 ## 🗺️ Roadmap & Projektstatus
 

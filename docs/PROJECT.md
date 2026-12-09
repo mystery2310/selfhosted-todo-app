@@ -15,6 +15,7 @@
 | Bereich | Status |
 |---|---|
 | UI-Prototyp | **v0.9.7** – Fix-Release (Fehlerübersicht 09.12.), alle Features unten, live auf GitHub Pages |
+| Architektur | ✅ Nachbesserungen 09.12.: `web/shared.js` (gemeinsame Kernlogik), Headless-Tests im Repo (`tests/run.sh`), CSP, Boot-Race-Schutz, Versionsskript – Details in ARCHITEKTUR.md §8 |
 | Repo | mystery2310/selfhosted-todo-app, Branch `main`, README & Beschreibung aktuell |
 | Backend/API | ⏳ Chat #1 – noch nicht gestartet |
 | Docker/Deployment | ⏳ Chat #3 – geplant |
@@ -78,8 +79,9 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 ## 📝 Offene Punkte / Nächste Schritte
 
 1. **Auswahl-Button-Integration** (UI): Empfehlung = Hover-Checkboxen à la Todoist (kein Modus-Wechsel mehr); Alternativen: Button bleibt + Esc/Bulk-Aktion beenden Modus, ⋯-Menü, nur Tastatur. → Entscheidung offen.
-2. **Chat #1: Backend/API** starten (Express, SQLite, Auth, Tests).
-3. Testaufgabe „Computer-Use-Test liegt im Projekt „test" (vom Nutzer selbst angelegt, ggf. löschen).
+2. **Vor Chat #1: Datenmodell-Abgleich** – Prototyp nutzt prio 0-2, Schema-Entwurf prio 0-3 (+users/tags): jetzt entscheiden, bevor das Backend fix ist. Danach ggf. Blob→strukturierte SQLite-Persistenz in der Tauri-App (ARCHITEKTUR.md §8).
+3. **Chat #1: Backend/API** starten (Express, SQLite, Auth, Tests).
+4. Testaufgabe „Computer-Use-Test liegt im Projekt „test" (vom Nutzer selbst angelegt, ggf. löschen).
 
 ---
 
@@ -87,6 +89,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 09.12.2026 | Architektur-Nachbesserungen: gemeinsame Kernlogik in `web/shared.js` (Desktop+Mobile); Bugfixes `advanceRecurringTasks` (JS+Rust: Datum wurde nie auf heute/zukunft gezogen) und Rust `next_due` weekly (49-Tage-statt-7-Tage-Bug) + Subtask-Erbe bei Wiederholung; Boot-Race-Schutz (Lade-Overlay); CSP in beiden Prototypen + Tauri-Config; Headless-Tests im Repo (`tests/run.sh`: 25 UI + 6 Rust-Tests); `scripts/bump-version.sh` gegen Versions-Drift; Doku-Drift bereinigt |
 | 09.12.2026 | v0.9.7 (Umbruch): Projekt nach `~/Projekte/todo-app` verschoben; Struktur `web/` (Mockups) + `src-tauri/` (todo-core + Tauri-App); egui-Crate entfernt; Versionen vereinheitlicht (Web/Mobile/Tauri/Core = v0.9.7); Git-Tag v0.9.7; Pages-Root-Redirect auf `web/` |
 | 09.12.2026 | v0.9.7: Fix-Release – Quick-Add (Wochentage-Off-by-one, Uhrzeit-Padding, Prio-Clamp 0–2), „Geplant" = Todoist-Modell (datiert, heute+Zukunft; Ansicht = Zählung), Kalender-Erledigt-Toggle (1 Klick), Bulk-Undos (Datum/Prio/Wiederholung-Kopie entfernen), Mobile: „Erledigt"-Filter + Desktop-Wiederholungsmodell (neue Instanz + Undo, Monats-Overflow) + App-Dialoge statt confirm()/prompt(); Dead Code (quickAdd, Sheet-Stack) entfernt |
 | 06.12.2026 | Rust-Workspace `rust/` aufgesetzt: todo-core (Datenmodell+SQLite+Tests) + todo-desktop (egui-GUI, Build 20 MB ELF); Details in rust/README.md |
