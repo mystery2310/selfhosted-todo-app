@@ -156,6 +156,15 @@ body {
 }
 .section-header:first-child { padding-top: 8px; }
 
+/* Hinweis, wenn es noch keine gemerkten Filter gibt (v0.9.8) */
+.filters-hint {
+  font-size: var(--fs-body-medium);
+  color: var(--md-on-surface-variant);
+  padding: 0 4px 12px;
+  margin: 0;
+  line-height: 1.5;
+}
+
 /* ---------- Task-Karte (Phase-1-Lite, wird in Phase 2 verfeinert) ---------- */
 .task-card {
   display: flex; align-items: center; gap: 14px;
@@ -223,6 +232,10 @@ body {
   z-index: 40;
 }
 .snackbar.show { transform: translateX(-50%) translateY(0); }
+/* v0.9.8 Bugfix: Auswahlleiste (Höhe ~56px, bottom +8px) ragt otherwise in den
+   Snackbar-Bereich (bottom +12px). Wenn die Leiste sichtbar ist, hebt der Body-
+   Klass `has-selectbar` den Snackbar über sie hinweg. */
+body.has-selectbar .snackbar { bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + 72px); }
 
 /* ---------- Bottom Navigation Bar (MD3) ---------- */
 .bottom-nav {
@@ -276,12 +289,37 @@ body {
   line-height: 1.45;
 }
 
-/* ---------- Footer-Version im „Mehr"-Tab ---------- */
-.more-footer {
+/* ---------- Einstellungen (v0.9.8): Bottom-Sheet-Inhalte ---------- */
+.settings-group-label {
+  font-size: var(--fs-label-small);
+  font-weight: 600;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  color: var(--md-on-surface-variant);
+  margin: 18px 0 8px;
+}
+.settings-group-label:first-child { margin-top: 0; }
+.settings-seg { display: flex; gap: 8px; flex-wrap: wrap; }
+.settings-row {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 4px 0;
+}
+.settings-switch {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: var(--fs-body-medium); color: var(--md-on-surface);
+  cursor: pointer;
+}
+.settings-switch input {
+  width: 18px; height: 18px; margin: 0; cursor: pointer;
+  accent-color: var(--md-primary);
+}
+.settings-note { font-size: var(--fs-label-small); color: var(--md-on-surface-variant); margin-top: 6px; line-height: 1.5; }
+.settings-hint { font-size: var(--fs-label-small); color: var(--md-on-surface-variant); margin: 8px 0 0; line-height: 1.5; }
+.settings-foot {
   text-align: center;
   color: var(--md-on-surface-variant);
   font-size: var(--fs-label-small);
-  padding: 32px 0 8px;
+  padding: 24px 0 8px;
   line-height: 1.6;
 }
 
@@ -301,6 +339,14 @@ body {
 .fab {
   right: auto;
   left: calc(50vw + min(240px, 50vw) - 72px);
+}
+/* Settings-FAB (v0.9.8): spiegelbildlich unten links, 16px vom linken Rand
+   der 480px-Spalte (linke Kante = 50vw - min(240px,50vw)). */
+.fab.fab-secondary {
+  left: calc(50vw - min(240px, 50vw) + 16px);
+  right: auto;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
 }
 
 
@@ -405,6 +451,20 @@ body {
   font-size: 20px;
 }
 .proj-name { font-size: var(--fs-title-medium); font-weight: 500; }
+
+/* Gespeicherte Filter (v0.9.8): angewandter Filter hervorgehoben, ✕ zum Löschen */
+.proj-row.active-filter { background: var(--md-primary-container); }
+.proj-row.active-filter .proj-name { color: var(--md-on-primary-container); }
+.filter-del-btn {
+  flex: none; width: 32px; height: 32px;
+  border: none; background: none; border-radius: 50%;
+  color: var(--md-on-surface-variant);
+  font-size: 14px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.filter-del-btn:active { background: rgba(0,0,0,.08); }
+[data-theme="dark"] .filter-del-btn:active { background: rgba(255,255,255,.1); }
 .chev { width: 20px; height: 20px; fill: var(--md-on-surface-variant); flex: none; }
 
 /* Auswahl-Aktionsleiste (ersetzt FAB-Bereich unten) */

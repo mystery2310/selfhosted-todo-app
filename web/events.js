@@ -57,6 +57,7 @@ $("#addForm").addEventListener("submit", e => {
     listId: parsed.listId || (state.lists.some(l => l.id === state.view) ? state.view : null),
     due: $("#newDue").value || parsed.due || (state.mode === "calendar" ? state.calAnchor : null),
     time: parsed.time || null,
+    dueTime: parsed.time || null, // Erinnerungsbasis (v0.9.8); bleibt mit `time` synchron
     priority: parsed.priority !== null ? parsed.priority : prioFromField,
     labels: parsed.labels || [],
     repeat: parsed.repeat || null,
@@ -152,6 +153,16 @@ $("#bulkDelete").onclick = async () => {
 };
 
 // ---------- Task-Details (Todoist-Optik, Änderungen werden sofort gespeichert) ----------
+// Erinnerungsauswahl befüllen (Single Source of Truth: REMIND_OPTIONS in shared.js).
+// value "" = keine Erinnerung; sonst Minuten vor der Uhrzeit.
+function fillRemindOptions(selected) {
+  const sel = $("#editRemind");
+  sel.innerHTML = '<option value="">Ohne Erinnerung</option>' +
+    REMIND_OPTIONS.map(o => `<option value="${o.v}">${o.label}</option>`).join("");
+  sel.value = selected == null ? "" : String(selected);
+  if (sel._syncStyled) sel._syncStyled(); // stilisierte Schaltfläche spiegeln
+}
+
 function openEdit(id) {
   const task = state.tasks.find(t => t.id === id);
   if (!task) return;
@@ -161,6 +172,8 @@ function openEdit(id) {
   $("#editTitle").value = task.title;
   $("#editDesc").value = task.desc || "";
   $("#editDue").value = task.due || "";
+  $("#editTime").value = task.dueTime || task.time || "";
+  fillRemindOptions(task.remindAt);
   $("#editPriority").value = String(task.priority);
   renderRepeatUI(task.repeat);
   const sel = $("#editList");
@@ -183,6 +196,10 @@ function updateCheck() {
   const t = openTask();
   $("#tdCheck").classList.toggle("done", !!t?.done);
 }
+// Label-Entwurf für den NEUEN Task-Dialog: renderLabelPicker schreibt herein,
+// createTaskFromDraft übernimmt die Auswahl beim ersten Anlegen (Fix: Labels
+// gingen bisher verloren, weil der Picker ein Dummy-Objekt bekam).
+let newTaskDraft = null;
 function createTaskFromDraft() {
   const title = $("#editTitle").value.trim();
   if (!title) return null;
@@ -192,9 +209,12 @@ function createTaskFromDraft() {
     desc: $("#editDesc").value.trim(),
     listId: listSel || null,
     due: $("#editDue").value || null,
-    time: null,
+    time: $("#editTime").value || null,
+    dueTime: $("#editTime").value || null, // Erinnerungsbasis (v0.9.8), synchron zu `time`
+    remindAt: $("#editRemind").value === "" ? null : parseInt($("#editRemind").value, 10),
     priority: parseInt($("#editPriority").value, 10) || 0,
-    labels: [], subtasks: [], comments: [],
+    labels: newTaskDraft ? newTaskDraft.labels.slice() : [],
+    subtasks: [], comments: [],
     done: false,
     order: Math.max(-1, ...state.tasks.map(x => x.order ?? 0)) + 1,
   };
@@ -232,6 +252,22 @@ $("#editDue").addEventListener("change", e => {
   if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
   const t = openTask(); if (!t) return;
   t.due = e.target.value || null; save(); render();
+});
+// Uhrzeit (v0.9.8): dueTime ist die Erinnerungsbasis, `time` bleibt das
+// Anzeige-Feld (humanDue) – beide werden synchron gehalten.
+$("#editTime").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
+  const t = openTask(); if (!t) return;
+  t.dueTime = e.target.value || null;
+  t.time = e.target.value || null;
+  save(); render();
+});
+// Erinnerung: Minuten vor der Uhrzeit (0 = „Zum Termin"); "" = keine Erinnerung.
+$("#editRemind").addEventListener("change", e => {
+  if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
+  const t = openTask(); if (!t) return;
+  t.remindAt = e.target.value === "" ? null : parseInt(e.target.value, 10);
+  save(); render();
 });
 $("#editPriority").addEventListener("change", e => {
   if (editingId === null) { createTaskFromDraft(); if (editingId === null) return; }
@@ -444,10 +480,13 @@ function renderLabelPicker(task) {
     chip.style.background = on ? lb.color + "22" : "none";
     chip.textContent = lb.name;
     chip.onclick = () => {
-      task.labels = task.labels || [];
-      const i = task.labels.indexOf(lb.id);
-      if (i >= 0) task.labels.splice(i, 1); else task.labels.push(lb.id);
-      save(); render(); renderLabelPicker(task);
+      // Nach dem Anlegen (editingId gesetzt) muss der Chip am echten Task
+      // schreiben, nicht mehr am neuenTaskDraft – sonst gehen Klicks verloren.
+      const tgt = openTask() || task;
+      tgt.labels = tgt.labels || [];
+      const i = tgt.labels.indexOf(lb.id);
+      if (i >= 0) tgt.labels.splice(i, 1); else tgt.labels.push(lb.id);
+      save(); render(); renderLabelPicker(tgt);
     };
     wrap.appendChild(chip);
   });
@@ -487,6 +526,13 @@ $("#dueQuick").addEventListener("click", e => {
   if (b.dataset.days === "clear") $("#editDue").value = "";
   else $("#editDue").value = fmtLocal(addDays(new Date(), parseInt(b.dataset.days, 10)));
   $("#editDue").dispatchEvent(new Event("change")); // sofort speichern wie beim manuellen Datum
+});
+$("#timeQuick").addEventListener("click", e => {
+  const b = e.target.closest("button[data-time]");
+  if (!b) return;
+  if (b.dataset.time === "clear") $("#editTime").value = "";
+  else $("#editTime").value = b.dataset.time;
+  $("#editTime").dispatchEvent(new Event("change")); // sofort speichern wie beim manuellen Datum
 });
 
 // ---------- Neues/bearbeitetes Projekt Dialog ----------
@@ -535,13 +581,16 @@ function openNewTaskDialog(dueIso) {
   $("#editTitle").value = "";
   $("#editDesc").value = "";
   $("#editDue").value = dueIso || "";
+  $("#editTime").value = "";
+  fillRemindOptions(null);
   $("#editPriority").value = "0";
   renderRepeatUI(null);
   const sel = $("#editList");
   sel.innerHTML = '<option value="">— Ohne Projekt —</option>' +
     state.lists.map(l => `<option value="${l.id}">${l.name}</option>`).join("");
   renderSubtaskList({ subtasks: [] });
-  renderLabelPicker({ labels: [] });
+  newTaskDraft = { labels: [] };
+  renderLabelPicker(newTaskDraft);
   renderComments({ comments: [] });
   $("#subtaskAddRow").style.display = "none";
   $("#tdMenu").style.display = "none";
@@ -595,25 +644,49 @@ $("#listDialog").addEventListener("cancel", () => closeListDialog());
 
 // ---------- Nav / filter / search ----------
 document.querySelectorAll("[data-view]").forEach(b => {
-  b.onclick = () => { state.view = b.dataset.view; state.mode = "list"; save(); render(); };
+  b.onclick = () => { state.view = b.dataset.view; state.mode = "list"; activeFilterId = null; save(); render(); };
 });
 
 // Sanitize des Views passiert inzwischen in initState() (app.js): als
 // Top-Level-Code hier griff er auf `state` zu, bevor es initialisiert war.
 document.querySelectorAll("[data-filter]").forEach(b => {
-  b.onclick = () => { state.filter = b.dataset.filter; render(); };
+  b.onclick = () => { state.filter = b.dataset.filter; activeFilterId = null; render(); };
 });
-$("#searchInput").addEventListener("input", e => { searchQuery = e.target.value.trim(); render(); });
+$("#searchInput").addEventListener("input", e => { searchQuery = e.target.value.trim(); activeFilterId = null; render(); });
 
-// ---------- Theme ----------
+// ---------- Theme (v0.9.8: Hell/Dunkel/Automatisch) ----------
+// Modi: "light" | "dark" | "auto". "auto" folgt der System-Einstellung
+// (matchMedia) und wechselt live, wenn das System umschaltet.
+// Gespeichert wird der Modus (nicht das effektiv aktive Theme) in "todo-theme".
+// Der Header-Button durchläuft die drei Modi; das Einstellungs-Dialog
+// (#settingsTheme) setzt sie direkt. Beide teilen sich applyTheme().
 const themeBtn = $("#themeBtn");
-function applyTheme(t) {
-  document.body.dataset.theme = t;
-  themeBtn.textContent = t === "dark" ? "◑" : "◐";
-  localStorage.setItem("todo-theme", t);
+const THEME_MODES = ["light", "dark", "auto"];
+const THEME_ICONS = { light: "☀", dark: "🌙", auto: "🖥" };
+function themeMode() {
+  const stored = localStorage.getItem("todo-theme");
+  return THEME_MODES.includes(stored) ? stored : "auto";
 }
-themeBtn.onclick = () => applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
-applyTheme(localStorage.getItem("todo-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+function systemDark() { return matchMedia("(prefers-color-scheme: dark)").matches; }
+function applyTheme(mode) {
+  if (!THEME_MODES.includes(mode)) mode = "auto";
+  const t = mode === "auto" ? (systemDark() ? "dark" : "light") : mode;
+  document.body.dataset.theme = t;
+  themeBtn.textContent = THEME_ICONS[mode];
+  themeBtn.title = mode === "auto" ? "Theme: Automatisch (System)" : mode === "dark" ? "Theme: Dunkel" : "Theme: Hell";
+  localStorage.setItem("todo-theme", mode);
+  // Auswahl im Einstellungs-Dialog synchron halten (falls offen)
+  document.querySelectorAll("#settingsTheme [data-theme-set]").forEach(b =>
+    b.classList.toggle("active", b.dataset.themeSet === mode));
+}
+themeBtn.onclick = () => applyTheme(THEME_MODES[(THEME_MODES.indexOf(themeMode()) + 1) % 3]);
+// Modus "auto": live auf System-Wechsel reagieren
+try {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (themeMode() === "auto") applyTheme("auto");
+  });
+} catch (e) { /* ältere Browser ohne addEventListener auf MQL */ }
+applyTheme(themeMode());
 // ---------- Toast / Undo ----------
 let toastTimer = null;
 function showToast(msg, undoFn, duration = 6000) {
@@ -638,6 +711,196 @@ function showToast(msg, undoFn, duration = 6000) {
   toastTimer = setTimeout(hideToast, duration);
 }
 function hideToast() { $("#toast")?.classList.remove("show"); }
+
+// ---------- Erinnerungen (v0.9.8) ----------
+// Scheduler: alle 30 s + ein Check direkt beim App-Start.
+// Wichtig (Doku): Erinnerungen feuern NUR, solange die App geöffnet ist –
+// kein Push, kein Backend, kein Service-Worker (bewusste Prototyp-Grenze).
+// Gefeierte Erinnerungen liegen in einem eigenen Storage-Key (nicht im State).
+const REMIND_FIRED_KEY = "todo-reminders-fired-v1";
+let firedReminders = loadFiredReminders(REMIND_FIRED_KEY);
+let remindTimer = null;
+
+// Browser-Benachrichtigungen verfügbar/erlaubt?
+function notifAvailable() { return typeof Notification !== "undefined"; }
+function notifPermission() { return notifAvailable() ? Notification.permission : "denied"; }
+async function requestNotifPermission() {
+  if (!notifAvailable()) return "denied";
+  if (Notification.permission !== "default") return Notification.permission;
+  try { return await Notification.requestPermission(); } catch (e) { return Notification.permission; }
+}
+
+function remindBody(task) {
+  const parts = [];
+  if (task.due) parts.push(humanDue(task.due, task));
+  const rl = remindLabel(task);
+  if (rl) parts.push(rl);
+  return parts.join(" · ");
+}
+
+// Eine fällige Erinnerung ausgeben: Notification API, sonst Toast-Fallback.
+function fireReminder(task) {
+  const body = remindBody(task);
+  if (notifPermission() === "granted") {
+    try {
+      new Notification("⏰ " + task.title, { body: body || undefined, tag: "todo-remind-" + task.id });
+      return;
+    } catch (e) { /* z. B. ungültiger Kontext → Fallback unten */ }
+  }
+  showToast("⏰ " + task.title + (body ? " · " + body : ""), () => openEdit(task.id), 8000);
+}
+
+function tickReminders() {
+  if (state.remindersEnabled === false) return; // in den Einstellungen ausgeschaltet
+  const due = checkReminders(state.tasks, firedReminders,
+    () => saveFiredReminders(REMIND_FIRED_KEY, firedReminders));
+  due.forEach(fireReminder);
+}
+
+function startReminderScheduler() {
+  if (remindTimer) return; // nur einmal starten
+  remindTimer = setInterval(tickReminders, 30000);
+  tickReminders(); // Check direkt beim Start (überfällige Erinnerungen sofort)
+}
+
+// Test-Haken (headless/CDP): Produktions-Logik hängt nicht daran.
+if (window.__todo) {
+  window.__todo.remind = {
+    tick: tickReminders,
+    fired: () => firedReminders,
+    key: REMIND_FIRED_KEY,
+    permission: notifPermission,
+    requestPermission: requestNotifPermission,
+    fire: fireReminder,
+  };
+}
+
+// ---------- Einstellungen (v0.9.8) ----------
+// Modal-Dialog (⚙️ im Sidebar-Footer): Theme, Erinnerungen, Daten, Info.
+// Inhaltliche Schwerpunkte liegen im HTML (#settingsDialog); hier nur Verdrahtung.
+const settingsDialog = $("#settingsDialog");
+
+function updateNotifStatus() {
+  const status = $("#settingsNotifStatus");
+  const btn = $("#settingsNotifBtn");
+  if (!notifAvailable()) {
+    status.textContent = "Dieser Browser unterstützt keine Benachrichtigungen – Erinnerung erscheint als Toast in der App.";
+    btn.hidden = true;
+  } else if (notifPermission() === "granted") {
+    status.textContent = "✅ Browser-Benachrichtigungen erlaubt.";
+    btn.hidden = true;
+  } else if (notifPermission() === "denied") {
+    status.textContent = "⚠️ Benachrichtigungen wurden blockiert (Browser-Einstellungen prüfen). Fallback: Toast in der App.";
+    btn.hidden = true;
+  } else {
+    status.textContent = "Noch nicht erlaubt.";
+    btn.hidden = false;
+  }
+}
+
+function syncSettingsUI() {
+  document.querySelectorAll("#settingsTheme [data-theme-set]").forEach(b =>
+    b.classList.toggle("active", b.dataset.themeSet === themeMode()));
+  $("#settingsRemindToggle").checked = state.remindersEnabled !== false;
+  updateNotifStatus();
+  $("#settingsVersion").textContent = "Version " + window.APP_VERSION;
+}
+
+$("#settingsBtn").addEventListener("click", () => {
+  syncSettingsUI();
+  settingsDialog.showModal();
+});
+$("#settingsClose").addEventListener("click", () => settingsDialog.close());
+
+// Theme: drei Modi direkt wählbar (Header-Button und Dialog nutzen applyTheme)
+document.querySelectorAll("#settingsTheme [data-theme-set]").forEach(b => {
+  b.addEventListener("click", () => applyTheme(b.dataset.themeSet));
+});
+
+// Erinnerungen global an/aus (state.remindersEnabled, Default an)
+$("#settingsRemindToggle").addEventListener("change", (e) => {
+  state.remindersEnabled = e.target.checked;
+  save();
+  showToast(state.remindersEnabled ? "🔔 Erinnerungen eingeschaltet" : "🔕 Erinnerungen ausgeschaltet");
+});
+
+// Browser-Berechtigung für Benachrichtigungen anfragen
+$("#settingsNotifBtn").addEventListener("click", async () => {
+  await requestNotifPermission();
+  updateNotifStatus();
+});
+
+// Daten: Export als JSON-Datei
+function exportJSON() {
+  const payload = {
+    app: "todo-desktop",
+    version: window.APP_VERSION,
+    exportedAt: new Date().toISOString(),
+    data: state,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "todo-export-" + todayStr() + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revocation verzögert, damit der Download sicher anläuft
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast("Export gestartet ⬇️");
+}
+$("#settingsExport").addEventListener("click", exportJSON);
+
+// Daten: Import aus JSON-Datei (ersetzt den gesamten Bestand)
+function importJSONFromFile(file) {
+  const reader = new FileReader();
+  reader.onload = async () => {
+    let data;
+    try { data = JSON.parse(reader.result); }
+    catch { showToast("❌ Datei ist kein gültiges JSON"); return; }
+    // Eigenes Export-Wrapper-Format oder nackter State werden akzeptiert
+    const incoming = (data && data.app === "todo-desktop" && data.data) ? data.data : data;
+    if (!incoming || !Array.isArray(incoming.tasks) || !Array.isArray(incoming.lists)) {
+      showToast("❌ Datei enthält keine ToDo-Daten"); return;
+    }
+    if (!await askConfirm("Importieren?",
+        "Der komplette aktuelle Bestand (" + state.tasks.length + " Aufgaben, " +
+        state.lists.length + " Projekte) wird ersetzt.", "Importieren")) return;
+    state.tasks = incoming.tasks;
+    state.lists = incoming.lists;
+    state.labels = Array.isArray(incoming.labels) ? incoming.labels : [];
+    state.view = "all"; state.filter = "open"; state.mode = "list";
+    save(); render();
+    settingsDialog.close();
+    showToast("📥 Import abgeschlossen – " + state.tasks.length + " Aufgaben");
+  };
+  reader.onerror = () => showToast("❌ Datei konnte nicht gelesen werden");
+  reader.readAsText(file);
+}
+$("#settingsImport").addEventListener("click", () => $("#settingsImportFile").click());
+$("#settingsImportFile").addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) importJSONFromFile(f);
+  e.target.value = ""; // dieselbe Datei darf erneut gewählt werden
+});
+
+// Daten: Demo-Reset (localStorage leeren, neu laden → Seed kommt automatisch)
+$("#settingsReset").addEventListener("click", async () => {
+  if (!await askConfirm("Demo-Reset?",
+      "Alle lokal gespeicherten Daten werden gelöscht und die App neu geladen.", "Zurücksetzen")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+
+// Test-Haken (headless/CDP): Produktions-Logik hängt nicht daran.
+if (window.__todo) {
+  window.__todo.settings = {
+    open: () => { syncSettingsUI(); settingsDialog.showModal(); },
+    close: () => settingsDialog.close(),
+    setTheme: applyTheme,
+    themeMode,
+  };
+}
 
 // ---------- ⋯-Menü für Aufgaben & Projekte (Todoist-Stil: Gruppen, Icons, Trenner) ----------
 let projMenuEl = null;
@@ -823,9 +1086,36 @@ $("#calToday").onclick = () => { state.calAnchor = todayStr(); save(); render();
 
 
 // ---------- Filter & Sortierung ----------
-$("#prioFilter")?.addEventListener("change", e => { state.prioFilter = e.target.value; save(); render(); });
-$("#labelFilter")?.addEventListener("change", e => { state.labelFilter = e.target.value; save(); render(); });
-$("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value; save(); render(); });
+// Manuelle Änderung hebt die Markierung eines angewandten gespeicherten
+// Filters (activeFilterId) auf – die Auswahl passt dann nicht mehr dazu.
+$("#prioFilter")?.addEventListener("change", e => { state.prioFilter = e.target.value; activeFilterId = null; save(); render(); });
+$("#labelFilter")?.addEventListener("change", e => { state.labelFilter = e.target.value; activeFilterId = null; save(); render(); });
+$("#sortSelect")?.addEventListener("change", e => { state.sort = e.target.value; activeFilterId = null; save(); render(); });
+
+// ---------- Gespeicherte Filter (v0.9.8) ----------
+// „💾 Aktuellen Filter merken": Name erfragen, Momentaufnahme der Auswahl
+// speichern. Anwenden/Löschen passiert in app.js (applySavedFilter/
+// deleteSavedFilter) – hier nur die Dialog-Verdrahtung.
+const filterNameDialog = $("#filterNameDialog");
+$("#saveFilterBtn").addEventListener("click", () => {
+  $("#filterNameInput").value = "";
+  filterNameDialog.showModal();
+  setTimeout(() => $("#filterNameInput").focus(), 0);
+});
+$("#filterNameCancel").addEventListener("click", () => filterNameDialog.close());
+$("#filterNameDialog").addEventListener("click", e => {
+  if (e.target === filterNameDialog) filterNameDialog.close();
+});
+function submitFilterName() {
+  const f = addSavedFilter($("#filterNameInput").value);
+  if (!f) { showToast("Bitte einen Namen eingeben"); return; }
+  filterNameDialog.close();
+  showToast(`Filter „${f.name}“ gemerkt`);
+}
+$("#filterNameSave").addEventListener("click", submitFilterName);
+$("#filterNameInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") { e.preventDefault(); submitFilterName(); }
+});
 
 // ---------- Labels verwalten ----------
 let newLabelColor = "#2563eb"; // Blau vorbelegt wie bei Projekten
@@ -1121,6 +1411,7 @@ function startApp(persistedJson) {
   initState(persistedJson);
   initStyledSelects();
   render();
+  startReminderScheduler();
 }
 
 // Die App startet IMMER sofort (localStorage/Seed). Unter Tauri wird der

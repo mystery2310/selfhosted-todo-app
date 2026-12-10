@@ -41,7 +41,13 @@
   <div id="listNav"></div>
   <button class="nav-btn" id="newListBtn"><span class="label-text">＋ Neues Projekt</span></button>
 
-  <footer>Prototyp v0.9.7<br>Daten: localStorage</footer>
+  <div class="section-label">Gespeicherte Filter</div>
+  <div id="filterNav"></div>
+  <button class="nav-btn" id="saveFilterBtn"><span class="label-text">💾 Aktuellen Filter merken</span></button>
+
+  <button class="nav-btn" id="settingsBtn"><span class="label-text">⚙️ Einstellungen</span></button>
+
+  <footer>Prototyp v0.9.8<br>Daten: localStorage</footer>
 </aside>
 
 <main>
@@ -53,7 +59,7 @@
       <button id="modeCalBtn">Kalender</button>
     </div>
     <input class="search" id="searchInput" type="search" placeholder="Suchen…">
-    <button class="icon-btn" id="themeBtn" title="Dark Mode">◐</button>
+    <button class="icon-btn" id="themeBtn" title="Theme">◐</button>
   </header>
 
   <div class="toolbar" id="listToolbar">
@@ -187,6 +193,20 @@
         </div>
       </div>
       <div class="td-meta-row">
+        <span class="td-meta-label">Uhrzeit</span>
+        <input id="editTime" type="time">
+        <div class="due-quick" id="timeQuick">
+          <button type="button" data-time="08:00">08:00</button>
+          <button type="button" data-time="12:00">12:00</button>
+          <button type="button" data-time="18:00">18:00</button>
+          <button type="button" data-time="clear">Keine Zeit</button>
+        </div>
+      </div>
+      <div class="td-meta-row">
+        <span class="td-meta-label">Erinnerung</span>
+        <select id="editRemind" class="td-select"></select>
+      </div>
+      <div class="td-meta-row">
         <span class="td-meta-label">Priorität</span>
         <select id="editPriority" class="td-select">
           <option value="0">Keine</option>
@@ -264,7 +284,7 @@
 </dialog>
 
 <!-- Undo-Toast -->
-<div id="toast" class="toast" style="display:none">
+<div id="toast" class="toast">
   <span id="toastText"></span>
   <button type="button" id="toastUndo">Rückgängig</button>
 </div>
@@ -305,6 +325,18 @@
   </div>
 </dialog>
 
+<!-- Filter merken (v0.9.8): Name für die aktuelle Filterauswahl -->
+<dialog id="filterNameDialog">
+  <h2>💾 Filter merken</h2>
+  <label>Name</label>
+  <input id="filterNameInput" type="text" maxlength="40" placeholder="z. B. Arbeit – dringend">
+  <p class="confirm-text">Gespeichert werden: Ansicht, Status, Priorität, Label, Sortierung &amp; Suchtext.</p>
+  <div class="dialog-btns">
+    <button type="button" id="filterNameCancel">Abbrechen</button>
+    <button type="button" class="primary" id="filterNameSave">Merken</button>
+  </div>
+</dialog>
+
 <!-- Bestätigungs-Dialog (App-Stil statt confirm()) -->
 <dialog id="confirmDialog">
   <h2 id="confirmTitle">Bestätigen</h2>
@@ -312,6 +344,47 @@
   <div class="dialog-btns">
     <button type="button" id="confirmCancel">Abbrechen</button>
     <button type="button" class="danger" id="confirmOk">Löschen</button>
+  </div>
+</dialog>
+
+<!-- Einstellungen (v0.9.8): Theme, Erinnerungen, Daten, Info -->
+<dialog id="settingsDialog">
+  <h2>⚙️ Einstellungen</h2>
+
+  <label>Erscheinungsbild</label>
+  <div class="seg" id="settingsTheme">
+    <button type="button" data-theme-set="light">☀ Hell</button>
+    <button type="button" data-theme-set="dark">🌙 Dunkel</button>
+    <button type="button" data-theme-set="auto">🖥 Automatisch</button>
+  </div>
+
+  <label>Erinnerungen</label>
+  <div class="settings-remind-row">
+    <label class="settings-switch">
+      <input type="checkbox" id="settingsRemindToggle">
+      <span>Erinnerungen eingeschaltet</span>
+    </label>
+    <span id="settingsNotifStatus" class="settings-note"></span>
+    <button type="button" id="settingsNotifBtn" class="settings-small-btn">Erlauben</button>
+  </div>
+  <p class="settings-hint">Erinnerungen erscheinen nur, solange die App geöffnet ist – kein Push-Dienst, kein Backend. Ohne Browser-Erlaubung kommen sie als Toast in der App an.</p>
+
+  <label>Daten</label>
+  <div class="settings-data-row">
+    <button type="button" id="settingsExport">⬇ JSON-Export</button>
+    <button type="button" id="settingsImport">⬆ JSON-Import</button>
+    <button type="button" id="settingsReset" class="danger">Demo-Reset</button>
+  </div>
+  <input type="file" id="settingsImportFile" accept="application/json,.json" hidden>
+  <p class="settings-hint">Der Export enthält alle Aufgaben, Projekte und Labels als JSON-Datei. Der Import ersetzt den gesamten aktuellen Bestand.</p>
+
+  <div class="settings-info">
+    <span id="settingsVersion"></span><br>
+    Speicherung: <code>todo-prototyp-v1</code> (localStorage)
+  </div>
+
+  <div class="dialog-btns">
+    <button type="button" class="primary" id="settingsClose">Fertig</button>
   </div>
 </dialog>
 

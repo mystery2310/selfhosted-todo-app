@@ -159,6 +159,18 @@
   .nav-btn .proj-more:disabled { opacity: 0; pointer-events: none; }
   .nav-btn .proj-more:hover { color: var(--text); background: rgba(0,0,0,.08); }
   [data-theme="dark"] .nav-btn .proj-more:hover { background: rgba(255,255,255,.1); }
+  /* ✕-Button gespeicherter Filter (v0.9.8): wie .proj-more, nur ohne Anzahl davor */
+  .nav-btn .filter-del {
+    flex: none; width: 20px; height: 20px; margin-left: auto;
+    opacity: 0; pointer-events: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-sm); border: none; background: none;
+    color: var(--text-dim); font-size: 12px; line-height: 1;
+    transition: opacity .12s;
+  }
+  .nav-btn:hover .filter-del { opacity: 1; pointer-events: auto; }
+  .nav-btn .filter-del:hover { color: var(--danger); background: rgba(0,0,0,.08); }
+  [data-theme="dark"] .nav-btn .filter-del:hover { background: rgba(255,255,255,.1); }
 
   /* Einheitliches ⋯-Popup-Menü (Todoist-Stil: Kopf, Icons, Gruppen, rote Löschaktion) */
   .proj-menu {
@@ -625,6 +637,27 @@
   .dialog-btns .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight:600; }
   .dialog-btns .danger { color: var(--danger); }
   .dialog-btns .danger:hover { border-color: var(--danger); }
+
+  /* ---------- Einstellungen (v0.9.8) ---------- */
+  .settings-remind-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .settings-switch {
+    display: inline-flex; align-items: center; gap: 8px; margin: 0;
+    font-size: 14px; color: var(--text); font-weight: 500; cursor: pointer;
+  }
+  .settings-switch input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+  .settings-note { font-size: 12.5px; color: var(--text-dim); }
+  .settings-small-btn { padding: 5px 12px; font-size: 12.5px; }
+  .settings-hint { font-size: 12px; color: var(--text-dim); margin: 8px 0 0; line-height: 1.45; }
+  .settings-data-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .settings-data-row button { padding: 8px 14px; font-size: 13.5px; }
+  .settings-info {
+    margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text-dim); line-height: 1.6;
+  }
+  .settings-info code {
+    font-family: ui-monospace, monospace; font-size: 11px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px;
+  }
 
   /* Quick-Datum-Buttons im Bearbeiten-Dialog */
   .due-quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }

@@ -1,7 +1,7 @@
 // ---------- State ----------
 const STORAGE_KEY = "todo-prototyp-v1";
 
-window.APP_VERSION = "v0.9.7";
+window.APP_VERSION = "v0.9.8";
 
 // uid, fmtLocal, todayStr, parseISO, addDays, startOfWeek: siehe shared.js
 // (wird vor app.js geladen – gemeinsame Kernlogik mit mobile.js).
@@ -138,6 +138,10 @@ function initState(persistedJson) {
   state.colWidths = state.colWidths || { desc: 220, due: 88, proj: 120, labels: 140 }; // resizebare Spalten
   state.doneCols = state.doneCols || {};
   state.labelFilter = state.labelFilter || "all";
+  // Gespeicherte Filter (v0.9.8): [{id, name, view, chip, prio, label, sort, search}]
+  state.filters = Array.isArray(state.filters) ? state.filters : [];
+  // Erinnerungen (v0.9.8): standardmäßig an; Aus über das Einstellungs-Menü.
+  state.remindersEnabled = state.remindersEnabled !== false;
   // Sanitize: alter/unbekannter State mit unbekanntem View -> zurueck zu "all".
   // (Muss hierhin und nicht als Top-Level-Code in events.js: dort lief der
   // Zugriff auf state.view noch vor initState() -> TypeError, der DAMIT alle
@@ -165,6 +169,10 @@ function save() {
 let searchQuery = "";
 let dragId = null;
 let editingId = null;
+// Aktuell angewandter gespeicherter Filter (v0.9.8). Kein Datenbestand, sondern
+// UI-Markierung: wird beim Laden verworfen (Suchtext überlebt einen Reload nicht)
+// und gehoben, sobald die Filter manuell geändert werden.
+let activeFilterId = null;
 
 // ---------- View helpers ----------
 const $ = sel => document.querySelector(sel);
@@ -460,7 +468,7 @@ function renderSidebar() {
     const mark = `<span class="proj-symbol" style="color:${l.color || "#64748b"}">${sym}</span>`;
     btn.innerHTML = `${mark}<span class="label-text"></span><span class="count">${c || ""}</span><span class="proj-more" title="Mehr">⋯</span>`;
     btn.children[1].textContent = l.name;
-    btn.onclick = () => { state.view = l.id; state.mode = "list"; save(); render(); };
+    btn.onclick = () => { state.view = l.id; state.mode = "list"; activeFilterId = null; save(); render(); };
     // ⋯-Menü (Bearbeiten / Löschen) wie beim Edit-Dialog
     const more = btn.querySelector(".proj-more");
     more.addEventListener("pointerdown", e => e.stopPropagation());
@@ -469,6 +477,24 @@ function renderSidebar() {
     btn.querySelector(".count").onclick = e => { e.stopPropagation(); openProjMenu(e.target, l.id); };
     nav.appendChild(btn);
   });
+
+  // Gespeicherte Filter (v0.9.8): Klick wendet den Filter an, ✕ löscht ihn
+  // (mit Rückgängig-Toast). Der aktive Filter ist hervorgehoben.
+  const fn = $("#filterNav");
+  if (fn) {
+    fn.innerHTML = "";
+    (state.filters || []).forEach(f => {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn" + (activeFilterId === f.id ? " active" : "");
+      btn.title = "Filter anwenden: " + f.name;
+      btn.innerHTML = `<span class="label-text"></span><span class="filter-del" title="Filter löschen">✕</span>`;
+      btn.children[0].textContent = f.name;
+      btn.onclick = () => applySavedFilter(f);
+      btn.querySelector(".filter-del").addEventListener("pointerdown", e => e.stopPropagation());
+      btn.querySelector(".filter-del").onclick = e => { e.stopPropagation(); deleteSavedFilter(f.id); };
+      fn.appendChild(btn);
+    });
+  }
 
   // active nav (built-ins)
   document.querySelectorAll("[data-view]").forEach(b =>
@@ -480,6 +506,79 @@ function renderSidebar() {
     const p = state.lists.find(l => l.id === state.view);
     $("#viewTitle").childNodes[0].textContent = p ? p.name : titles[state.view] || "Alle Aufgaben";
   }
+}
+
+/* ---------- Gespeicherte Filter (v0.9.8) ----------
+   Ein gespeicherter Filter = Momentaufnahme der Filterauswahl:
+   { id, name, view, chip, prio, label, sort, search }.
+   Anwenden validiert jede Komponente; gelöschte Projekte/Labels fallen auf
+   "alle" zurück (mit Toast-Hinweis). Manuelles Ändern der Filter hebt die
+   Markierung (activeFilterId) wieder auf. */
+function filterSnapshot() {
+  return {
+    view: state.view,
+    chip: state.filter,
+    prio: state.prioFilter,
+    label: state.labelFilter,
+    sort: state.sort,
+    search: searchQuery,
+  };
+}
+
+function addSavedFilter(name) {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) return null;
+  const f = Object.assign({ id: uid(), name: trimmed }, filterSnapshot());
+  state.filters.push(f);
+  activeFilterId = f.id; // die aktuelle Auswahl stammt genau aus diesem Filter
+  save(); render();
+  return f;
+}
+
+function deleteSavedFilter(id) {
+  const idx = state.filters.findIndex(f => f.id === id);
+  if (idx < 0) return;
+  const [f] = state.filters.splice(idx, 1);
+  if (activeFilterId === id) activeFilterId = null;
+  save(); render();
+  showToast(`Filter „${f.name}“ gelöscht`, () => {
+    state.filters.splice(idx, 0, f);
+    save(); render();
+  });
+}
+
+function applySavedFilter(f) {
+  if (!f) return;
+  let note = null;
+  // Ansicht: unbekannte/betroffene Projekt-Views fallen auf "all" zurück
+  const views = ["all", "today", "overdue", "inbox", "upcoming"];
+  let view = f.view;
+  if (!views.includes(view) && !(state.lists || []).some(l => l.id === view)) {
+    view = "all";
+    note = "Gespeichertes Projekt gibt es nicht mehr – zeige alle Aufgaben.";
+  }
+  state.view = view;
+  state.mode = "list";
+  // Status-Chip
+  state.filter = ["all", "open", "done"].includes(f.chip) ? f.chip : "open";
+  // Priorität
+  state.prioFilter = ["all", "0", "1", "2"].includes(String(f.prio)) ? String(f.prio) : "all";
+  // Label: gelöschte Labels -> "all" (der Rest des Filters bleibt erhalten)
+  let label = f.label || "all";
+  if (label !== "all" && !(state.labels || []).some(lb => lb.id === label)) {
+    label = "all";
+    note = note || "Gespeichertes Label gibt es nicht mehr.";
+  }
+  state.labelFilter = label;
+  // Sortierung
+  state.sort = ["manual", "due", "priority", "created"].includes(f.sort) ? f.sort : "manual";
+  // Suchtext
+  searchQuery = typeof f.search === "string" ? f.search : "";
+  const si = $("#searchInput");
+  if (si) si.value = searchQuery;
+  activeFilterId = f.id;
+  save(); render();
+  if (note) showToast(note);
 }
 
 
@@ -1392,4 +1491,13 @@ function taskEl(task) {
 window.__todo = {
   get state() { return state; },
   advance: () => advanceRecurringTasks(state, save),
+  // Gespeicherte Filter (v0.9.8): Test-/Debug-Zugriff ohne eval (CSP)
+  filters: {
+    list: () => state.filters || [],
+    add: addSavedFilter,
+    apply: applySavedFilter,
+    del: deleteSavedFilter,
+    active: () => activeFilterId,
+    snapshot: filterSnapshot,
+  },
 };

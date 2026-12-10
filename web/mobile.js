@@ -5,7 +5,7 @@
    ============================================================ */
 "use strict";
 
-window.APP_VERSION = "v0.9.7";
+window.APP_VERSION = "v0.9.8";
 const STORAGE_KEY = "todo-mobile-v1";
 
 /* ---------- helpers ---------- */
@@ -22,6 +22,8 @@ const prioMeta = (p) => ({ 2: { t: "Dringend", c: "p2" }, 1: { t: "Wichtig", c: 
 const repeatT = (r) => repeatLabel(r);
 
 /* ---------- Demo-Daten (Phase 5: angereichert) ---------- */
+// Farbraum für neu angelegte Projekte (Rotation; die ersten drei = Seed-Farben)
+const PROJ_COLORS = ["#7c3aed", "#2563eb", "#16a34a", "#d97706", "#dc2626", "#db2777", "#0891b2"];
 function seedState() {
   const t = todayStr(), tm = fmtLocal(addDays(new Date(), 1)), yd = fmtLocal(addDays(new Date(), -1)),
         d5 = fmtLocal(addDays(new Date(), 5)), d12 = fmtLocal(addDays(new Date(), 12));
@@ -56,7 +58,15 @@ state.filter = state.filter || "open";
 state.sort = state.sort || "manual";
 state.prioFilter = state.prioFilter || "all";
 state.labelFilter = state.labelFilter || "all";
+// Gespeicherte Filter (v0.9.8): [{id, name, view, chip, prio, sort, search}]
+state.filters = Array.isArray(state.filters) ? state.filters : [];
 state.schema = state.schema || 1; // Schema-Version für künftige Migrationen (analog app.js)
+// Erinnerungen (v0.9.8): standardmäßig an; Aus über das Einstellungs-Sheet.
+state.remindersEnabled = state.remindersEnabled !== false;
+// Theme (v0.9.8): Default "auto" (folgt dem System); Alt-Werte bleiben erhalten.
+state.theme = ["light", "dark", "auto"].includes(state.theme) ? state.theme : "auto";
+// Migration v0.9.8: Der alte "Mehr"-Tab entfällt – alter Zustand → Projekte.
+if (state.view === "more") state.view = "projects";
 const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 // Überfällige Wiederholer beim Laden nachziehen (Semantik wie Desktop – shared.js).
 advanceRecurringTasks(state, save);
@@ -65,6 +75,10 @@ advanceRecurringTasks(state, save);
 let query = "";
 let selection = new Set();     // IDs im Bulk-Auswahlmodus
 let selectMode = false;
+// Aktuell angewandter gespeicherter Filter (v0.9.8): reine UI-Markierung,
+// wird nie persistiert (Suchtext überlebt einen Reload nicht) und gehoben,
+// sobald die Auswahl manuell geändert wird.
+let activeFilterId = null;
 
 /* ---------- Ripple (MD3) ---------- */
 document.addEventListener("pointerdown", (e) => {
@@ -128,16 +142,36 @@ function appDialog(opts = {}) {
   });
 }
 
-/* ---------- Theme ---------- */
+/* ---------- Theme (v0.9.8: Hell/Dunkel/Automatisch) ---------- */
+// Modi: "light" | "dark" | "auto" (Default). "auto" folgt der System-Einstellung
+// (matchMedia) und wechselt live, wenn das System umschaltet.
+// Anders als Desktop wird der Modus hier im State gespeichert (state.theme).
+const THEME_MODES = ["light", "dark", "auto"];
+const THEME_TITLES = { light: "Theme: Hell", dark: "Theme: Dunkel", auto: "Theme: Automatisch" };
+function themeMode() { return THEME_MODES.includes(state.theme) ? state.theme : "auto"; }
+function systemDark() { return matchMedia("(prefers-color-scheme: dark)").matches; }
 function applyTheme() {
-  document.body.dataset.theme = state.theme || "light";
+  const mode = themeMode();
+  const effective = mode === "auto" ? (systemDark() ? "dark" : "light") : mode;
+  document.body.dataset.theme = effective;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = (state.theme === "dark") ? "#141218" : "#f3edf7";
+  if (meta) meta.content = (effective === "dark") ? "#141218" : "#f3edf7";
+  $("#themeBtn").title = THEME_TITLES[mode];
+  // Auswahl im Einstellungs-Sheet synchron halten (falls offen)
+  document.querySelectorAll("#setTheme [data-theme-set]").forEach(b =>
+    b.classList.toggle("active", b.dataset.themeSet === mode));
 }
+// App-Bar-Button: durchläuft schnell die drei Modi (Details im Einstellungs-Sheet)
 $("#themeBtn").addEventListener("click", () => {
-  state.theme = (state.theme === "dark") ? "light" : "dark";
+  state.theme = THEME_MODES[(THEME_MODES.indexOf(themeMode()) + 1) % 3];
   save(); applyTheme();
 });
+// Modus "auto": live auf System-Wechsel reagieren
+try {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (themeMode() === "auto") applyTheme();
+  });
+} catch (e) { /* ältere Browser ohne addEventListener auf MQL */ }
 
 /* ---------- Suche ---------- */
 $("#searchToggleBtn").addEventListener("click", () => {
@@ -146,7 +180,7 @@ $("#searchToggleBtn").addEventListener("click", () => {
   if (!w.hidden) $("#mobileSearch").focus();
   else { $("#mobileSearch").value = ""; query = ""; render(); }
 });
-$("#mobileSearch").addEventListener("input", (e) => { query = e.target.value.toLowerCase(); render(); });
+$("#mobileSearch").addEventListener("input", (e) => { query = e.target.value.toLowerCase(); activeFilterId = null; render(); });
 
 /* ============================================================
    Bottom Sheet (MD3) – generisches System mit Stack
@@ -314,7 +348,7 @@ function attachSwipe(card) {
 /* ============================================================
    Views
    ============================================================ */
-const TITLES = { today: "Heute", upcoming: "Geplant", projects: "Projekte", more: "Mehr" };
+const TITLES = { today: "Heute", upcoming: "Geplant", projects: "Projekte" };
 
 function filterChipsHTML() {
   return `
@@ -338,13 +372,15 @@ function filterChipsHTML() {
 }
 
 function bindFilterBar(c) {
+  // Manuelle Änderung hebt die Markierung eines angewandten gespeicherten
+  // Filters auf – die Auswahl passt dann nicht mehr dazu.
   c.querySelectorAll("[data-filter]").forEach(b => b.addEventListener("click", () => {
-    state.filter = b.dataset.filter; save(); render();
+    state.filter = b.dataset.filter; activeFilterId = null; save(); render();
   }));
   const pf = c.querySelector("#prioFilter");
-  if (pf) pf.addEventListener("change", () => { state.prioFilter = pf.value; save(); render(); });
+  if (pf) pf.addEventListener("change", () => { state.prioFilter = pf.value; activeFilterId = null; save(); render(); });
   const ss = c.querySelector("#sortSelect");
-  if (ss) ss.addEventListener("change", () => { state.sort = ss.value; save(); render(); });
+  if (ss) ss.addEventListener("change", () => { state.sort = ss.value; activeFilterId = null; save(); render(); });
   c.querySelector("#selModeBtn")?.addEventListener("click", () => { selectMode = !selectMode; selection.clear(); updateSelectBar(); render(); });
 }
 
@@ -394,7 +430,31 @@ function renderUpcoming() {
 }
 
 function renderProjects() {
-  let html = state.lists.map(l => {
+  // Gespeicherte Filter (v0.9.8): Abschnitt ganz oben; Klick wendet an,
+  // ✕ löscht (Snackbar mit Rückgängig). Der aktive Filter ist hervorgehoben.
+  let html = `<div class="section-header">Gespeicherte Filter</div>`;
+  const filters = state.filters || [];
+  if (!filters.length) {
+    html += `<p class="filters-hint">Noch keine gemerkten Filter. Über die Filterleiste (Offen/Erledigt, Prio, Suche) einstellen und dann hier „💾 Merken“ tippen.</p>`;
+  } else {
+    filters.forEach(f => {
+      html += `
+      <div class="proj-row${activeFilterId === f.id ? " active-filter" : ""}" data-fapply="${f.id}">
+        <span class="proj-avatar" style="background:var(--md-primary-container);color:var(--md-on-primary-container)">🔖</span>
+        <div style="flex:1;min-width:0">
+          <div class="proj-name">${escapeHtml(f.name)}</div>
+          <div class="task-meta">${escapeHtml(mobileFilterDesc(f))}</div>
+        </div>
+        <button class="filter-del-btn" data-fdel="${f.id}" title="Filter löschen">✕</button>
+      </div>`;
+    });
+  }
+  html += `
+    <button class="proj-row add-row ripple-host" id="saveFilterBtnMob">
+      <span class="proj-avatar" style="background:var(--md-primary-container);color:var(--md-on-primary-container)">💾</span>
+      <div style="flex:1"><div class="proj-name">Aktuellen Filter merken</div><div class="task-meta">Ansicht · Status · Prio · Suche · Sortierung</div></div>
+    </button>`;
+  html += state.lists.map(l => {
     const open = state.tasks.filter(t => t.listId === l.id && !t.done).length;
     return `
       <div class="proj-row" data-proj="${l.id}">
@@ -422,46 +482,177 @@ function renderProjectDetail(listId) {
     <button class="chip add-task-row" data-addtolist="${listId}">＋ Aufgabe in ${escapeHtml(l.name)}</button>`;
 }
 
-function renderMore() {
-  const openCount = state.tasks.filter(t => !t.done).length;
-  return `
-    <div class="proj-row" id="moreTheme"><span class="proj-avatar">🌙</span><div style="flex:1"><div class="proj-name">Dark Mode</div><div class="task-meta">Aktuell: ${state.theme === "dark" ? "Ein" : "Aus"}</div></div><svg class="chev" viewBox="0 0 24 24"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></div>
-    <div class="proj-row" id="moreReset"><span class="proj-avatar">♻️</span><div style="flex:1"><div class="proj-name">Demo-Daten zurücksetzen</div><div class="task-meta">${openCount} offene Aufgaben</div></div><svg class="chev" viewBox="0 0 24 24"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></div>
-    <div class="proj-row" id="moreExport"><span class="proj-avatar">⬇️</span><div style="flex:1"><div class="proj-name">Daten exportieren (JSON)</div><div class="task-meta">Alles in einer Datei</div></div><svg class="chev" viewBox="0 0 24 24"><path d="M8.6 16.6 13.2 12 8.6 7.4 10 6l6 6-6 6z"/></svg></div>
-    <div class="more-footer">Prototyp ${window.APP_VERSION}<br>Material Design 3 · ${new Date().toLocaleDateString("de-DE")}<br>Daten: localStorage („${STORAGE_KEY}“)</div>`;
+/* ---------- Gespeicherte Filter (v0.9.8) ----------
+   Momentaufnahme der Filterauswahl: { id, name, view, chip, prio, sort, search }.
+   Anwenden validiert jede Komponente; gelöschte Projekte fallen auf "today"
+   zurück (Hinweis per Snackbar). Manuelles Ändern hebt die Markierung auf. */
+const MOB_VIEW_NAMES = { today: "Heute", upcoming: "Geplant", projects: "Projekte" };
+const MOB_CHIP_NAMES = { open: "Offen", done: "Erledigt", all: "Alle" };
+const MOB_SORT_NAMES = { manual: "Manuell", due: "Fälligkeit", priority: "Priorität" };
+
+function mobileFilterDesc(f) {
+  const viewName = MOB_VIEW_NAMES[f.view] || (listById(String(f.view).replace(/^project:/, ""))?.name ?? "Heute");
+  const parts = [viewName, MOB_CHIP_NAMES[f.chip] || "Offen"];
+  if (f.prio === "2") parts.push("🔴 Dringend");
+  else if (f.prio === "1") parts.push("🟡 Wichtig");
+  else if (f.prio === "0") parts.push("Ohne Prio");
+  parts.push(MOB_SORT_NAMES[f.sort] || "Manuell");
+  if (f.search) parts.push(`„${f.search}“`);
+  return parts.join(" · ");
 }
 
-function render() {
-  const c = $("#content");
-  const view = state.view || "today";
-  const projDetail = view.startsWith("project:") ? view.slice(8) : null;
-  $("#appBarTitle").textContent = projDetail ? (listById(projDetail)?.name || "Projekt") : (TITLES[view] || "ToDo");
+function mobileFilterSnapshot() {
+  return { view: state.view, chip: state.filter, prio: state.prioFilter, sort: state.sort, search: query };
+}
 
-  // Zurück-Button nur in der Projekt-Detailansicht (MD3: Top-Level = kein Zurück)
-  $("#backBtn").hidden = !projDetail;
-  $("#searchToggleBtn").hidden = (view === "more");
+function addMobileFilter(name) {
+  const trimmed = String(name ?? "").trim();
+  if (!trimmed) return null;
+  const f = Object.assign({ id: uid(), name: trimmed }, mobileFilterSnapshot());
+  state.filters.push(f);
+  activeFilterId = f.id; // die aktuelle Auswahl stammt genau aus diesem Filter
+  save(); render();
+  return f;
+}
 
-  let html = "";
-  if (projDetail) html = renderProjectDetail(projDetail);
-  else if (view === "today") html = renderToday();
-  else if (view === "upcoming") html = renderUpcoming();
-  else if (view === "projects") html = renderProjects();
-  else if (view === "more") html = renderMore();
+function applyMobileFilter(f) {
+  if (!f) return;
+  let note = null;
+  // Ansicht: unbekanntes/gelöschtes Projekt → "today" (Mobile-Standardansicht)
+  let view = f.view;
+  if (String(view).startsWith("project:")) {
+    if (!state.lists.some(l => l.id === view.slice(8))) { view = "today"; note = "Gespeichertes Projekt gibt es nicht mehr – zeige „Heute“."; }
+  } else if (!["today", "upcoming", "projects"].includes(view)) {
+    view = "today"; note = "Gespeicherte Ansicht gibt es nicht mehr – zeige „Heute“.";
+  }
+  state.view = view;
+  state.filter = ["open", "done", "all"].includes(f.chip) ? f.chip : "open";
+  state.prioFilter = ["all", "0", "1", "2"].includes(String(f.prio)) ? String(f.prio) : "all";
+  state.sort = ["manual", "due", "priority"].includes(f.sort) ? f.sort : "manual";
+  // Suchtext wiederherstellen (Suchleiste aufklappen, wenn ein Text gemerkt wurde)
+  query = typeof f.search === "string" ? f.search : "";
+  const inp = $("#mobileSearch");
+  if (inp) inp.value = query;
+  $("#searchWrap").hidden = !query;
+  activeFilterId = f.id;
+  save(); render();
+  if (note) showSnackbar(note);
+}
 
-  const showFilters = (view === "today" || view === "upcoming" || !!projDetail);
-  c.innerHTML = (showFilters ? filterChipsHTML() : "") + html;
+function deleteMobileFilter(id) {
+  const idx = state.filters.findIndex(f => f.id === id);
+  if (idx < 0) return;
+  const [f] = state.filters.splice(idx, 1);
+  if (activeFilterId === id) activeFilterId = null;
+  save(); render();
+  showSnackbar(`Filter „${f.name}“ gelöscht`, "Rückgängig", () => {
+    state.filters.splice(idx, 0, f);
+    save(); render();
+  });
+}
 
-  bindCards(c);
-  if (showFilters) bindFilterBar(c);
+async function openMobileFilterSave() {
+  const name = await appDialog({
+    title: "💾 Filter merken",
+    text: "Name für die aktuelle Auswahl (Ansicht, Status, Prio, Suche, Sortierung):",
+    input: { type: "text", value: "" },
+    confirmLabel: "Merken",
+  });
+  if (name == null) return;
+  const f = addMobileFilter(name);
+  if (!f) { showSnackbar("Bitte einen Namen eingeben"); return; }
+  showSnackbar(`Filter „${f.name}“ gemerkt`);
+}
 
-  $("#backBtn").addEventListener("click", () => { state.view = "projects"; save(); render(); });
-  c.querySelectorAll("[data-proj]").forEach(r => r.addEventListener("click", () => {
-    state.view = "project:" + r.dataset.proj; save(); render();
-  }));
-  c.querySelector("#newProjBtn")?.addEventListener("click", () => openEditSheet(null));
-  c.querySelector("[data-addtolist]")?.addEventListener("click", (e) => openEditSheet(null, { listId: e.currentTarget.dataset.addtolist }));
-  c.querySelector("#moreTheme")?.addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; save(); applyTheme(); render(); });
-  c.querySelector("#moreReset")?.addEventListener("click", async () => {
+/* ============================================================
+   Einstellungen (v0.9.8): Bottom Sheet
+   Ersetzt den alten „Mehr"-Tab: Theme, Erinnerungen, Daten, Info.
+   ============================================================ */
+function updateMobileNotifStatus(sh) {
+  const status = sh.querySelector("#setNotifStatus");
+  const btn = sh.querySelector("#setNotifBtn");
+  if (!notifAvailable()) {
+    status.textContent = "Dieser Browser unterstützt keine Benachrichtigungen – Erinnerung erscheint als Snackbar in der App.";
+    btn.hidden = true;
+  } else if (notifPermission() === "granted") {
+    status.textContent = "✅ Browser-Benachrichtigungen erlaubt.";
+    btn.hidden = true;
+  } else if (notifPermission() === "denied") {
+    status.textContent = "⚠️ Benachrichtigungen wurden blockiert (Browser-Einstellungen prüfen). Fallback: Snackbar in der App.";
+    btn.hidden = true;
+  } else {
+    status.textContent = "Noch nicht erlaubt.";
+    btn.hidden = false;
+  }
+}
+
+function openSettingsSheet() {
+  const openCount = state.tasks.filter(t => !t.done).length;
+  const html = `
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">⚙️ Einstellungen</div>
+      <button class="icon-btn" data-close title="Schließen"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="settings-group-label">Erscheinungsbild</div>
+      <div class="settings-seg" id="setTheme">
+        <button class="chip" data-theme-set="light">☀ Hell</button>
+        <button class="chip" data-theme-set="dark">🌙 Dunkel</button>
+        <button class="chip" data-theme-set="auto">🖥 Automatisch</button>
+      </div>
+
+      <div class="settings-group-label">Erinnerungen</div>
+      <div class="settings-row">
+        <label class="settings-switch">
+          <input type="checkbox" id="setRemindToggle"${state.remindersEnabled !== false ? " checked" : ""}>
+          <span>Erinnerungen eingeschaltet</span>
+        </label>
+      </div>
+      <div class="settings-note" id="setNotifStatus"></div>
+      <button class="chip" id="setNotifBtn" hidden>Erlauben</button>
+      <p class="settings-hint">Erinnerungen erscheinen nur, solange die App geöffnet ist – kein Push-Dienst, kein Backend. Ohne Browser-Erlaubnis kommen sie als Snackbar in der App an.</p>
+
+      <div class="settings-group-label">Daten</div>
+      <div class="proj-row" id="setExport"><span class="proj-avatar">⬇️</span><div style="flex:1"><div class="proj-name">Daten exportieren (JSON)</div><div class="task-meta">Alles in einer Datei</div></div></div>
+      <div class="proj-row" id="setImport"><span class="proj-avatar">⬆️</span><div style="flex:1"><div class="proj-name">Daten importieren (JSON)</div><div class="task-meta">Ersetzt den aktuellen Bestand</div></div></div>
+      <div class="proj-row" id="setReset"><span class="proj-avatar">♻️</span><div style="flex:1"><div class="proj-name">Demo-Daten zurücksetzen</div><div class="task-meta">${openCount} offene Aufgaben</div></div></div>
+      <input type="file" id="setImportFile" accept="application/json,.json" hidden>
+      <p class="settings-hint">Der Export enthält alle Aufgaben, Projekte und Labels als JSON-Datei. Der Import ersetzt den gesamten aktuellen Bestand.</p>
+
+      <div class="settings-foot">Prototyp ${window.APP_VERSION} · Material Design 3<br>Daten: localStorage („${STORAGE_KEY}“)</div>
+    </div>`;
+  openSheet(html);
+  const sh = $("#sheet");
+  sh.querySelector("[data-close]").addEventListener("click", closeSheet);
+
+  // Theme: drei Modi direkt wählbar (App-Bar-Button nutzt applyTheme)
+  sh.querySelectorAll("#setTheme [data-theme-set]").forEach(b => {
+    b.classList.toggle("active", b.dataset.themeSet === themeMode());
+    b.addEventListener("click", () => { state.theme = b.dataset.themeSet; save(); applyTheme(); });
+  });
+
+  // Erinnerungen global an/aus (state.remindersEnabled, Default an)
+  sh.querySelector("#setRemindToggle").addEventListener("change", (e) => {
+    state.remindersEnabled = e.target.checked;
+    save();
+    showSnackbar(state.remindersEnabled ? "🔔 Erinnerungen eingeschaltet" : "🔕 Erinnerungen ausgeschaltet");
+  });
+  updateMobileNotifStatus(sh);
+  sh.querySelector("#setNotifBtn").addEventListener("click", async () => {
+    await requestNotifPermission();
+    updateMobileNotifStatus(sh);
+  });
+
+  // Daten: Export / Import / Demo-Reset
+  sh.querySelector("#setExport").addEventListener("click", exportJSON);
+  sh.querySelector("#setImport").addEventListener("click", () => sh.querySelector("#setImportFile").click());
+  sh.querySelector("#setImportFile").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) importJSONFromFile(f);
+    e.target.value = ""; // dieselbe Datei darf erneut gewählt werden
+  });
+  sh.querySelector("#setReset").addEventListener("click", async () => {
     const ok = await appDialog({
       title: "Demo-Daten zurücksetzen?",
       text: "Alle lokal gespeicherten Daten werden gelöscht und die App neu geladen.",
@@ -472,7 +663,90 @@ function render() {
     localStorage.removeItem(STORAGE_KEY);
     location.reload();
   });
-  c.querySelector("#moreExport")?.addEventListener("click", exportJSON);
+}
+
+// Import aus JSON-Datei (ersetzt den gesamten Bestand). Akzeptiert Mobile-
+// Export (nackter State) sowie Desktop-Export (Wrapper mit data-Feld).
+function importJSONFromFile(file) {
+  const reader = new FileReader();
+  reader.onload = async () => {
+    let data;
+    try { data = JSON.parse(reader.result); }
+    catch { showSnackbar("❌ Datei ist kein gültiges JSON"); return; }
+    const incoming = (data && data.data && Array.isArray(data.data.tasks)) ? data.data : data;
+    if (!incoming || !Array.isArray(incoming.tasks) || !Array.isArray(incoming.lists)) {
+      showSnackbar("❌ Datei enthält keine ToDo-Daten"); return; }
+    const ok = await appDialog({
+      title: "Importieren?",
+      text: "Der komplette aktuelle Bestand (" + state.tasks.length + " Aufgaben, " +
+        state.lists.length + " Projekte) wird ersetzt.",
+      confirmLabel: "Importieren",
+      danger: true,
+    });
+    if (!ok) return;
+    state.tasks = incoming.tasks;
+    state.lists = incoming.lists;
+    state.labels = Array.isArray(incoming.labels) ? incoming.labels : [];
+    state.view = "today"; state.filter = "open";
+    save(); closeSheet(); render();
+    showSnackbar("📥 Import abgeschlossen – " + state.tasks.length + " Aufgaben");
+  };
+  reader.onerror = () => showSnackbar("❌ Datei konnte nicht gelesen werden");
+  reader.readAsText(file);
+}
+
+function render() {
+  const c = $("#content");
+  const view = state.view || "today";
+  const projDetail = view.startsWith("project:") ? view.slice(8) : null;
+  $("#appBarTitle").textContent = projDetail ? (listById(projDetail)?.name || "Projekt") : (TITLES[view] || "ToDo");
+
+  // Zurück-Button nur in der Projekt-Detailansicht (MD3: Top-Level = kein Zurück)
+  $("#backBtn").hidden = !projDetail;
+
+  let html = "";
+  if (projDetail) html = renderProjectDetail(projDetail);
+  else if (view === "today") html = renderToday();
+  else if (view === "upcoming") html = renderUpcoming();
+  else if (view === "projects") html = renderProjects();
+
+  const showFilters = (view === "today" || view === "upcoming" || !!projDetail);
+  c.innerHTML = (showFilters ? filterChipsHTML() : "") + html;
+
+  bindCards(c);
+  if (showFilters) bindFilterBar(c);
+
+  $("#backBtn").addEventListener("click", () => { state.view = "projects"; activeFilterId = null; save(); render(); });
+  c.querySelectorAll("[data-proj]").forEach(r => r.addEventListener("click", () => {
+    state.view = "project:" + r.dataset.proj; activeFilterId = null; save(); render();
+  }));
+  // Gespeicherte Filter (v0.9.8): Merken-Button, Anwenden (Zeile antippen),
+  // Löschen (✕, Snackbar mit Rückgängig).
+  c.querySelector("#saveFilterBtnMob")?.addEventListener("click", openMobileFilterSave);
+  c.querySelectorAll("[data-fapply]").forEach(r => r.addEventListener("click", () => {
+    applyMobileFilter((state.filters || []).find(f => f.id === r.dataset.fapply));
+  }));
+  c.querySelectorAll("[data-fdel]").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    deleteMobileFilter(b.dataset.fdel);
+  }));
+  c.querySelector("#newProjBtn")?.addEventListener("click", async () => {
+    // Fix: öffnet bisher fälschlich den Task-Editor (openEditSheet) – es gab
+    // auf Mobile überhaupt keine Möglichkeit, ein Projekt anzulegen.
+    const name = ((await appDialog({
+      title: "Neues Projekt",
+      input: { type: "text" },
+      confirmLabel: "Anlegen",
+    })) || "").trim();
+    if (!name) return;
+    const id = uid();
+    state.lists.push({ id, name, color: PROJ_COLORS[state.lists.length % PROJ_COLORS.length] });
+    save();
+    state.view = "project:" + id;
+    render();
+    showSnackbar(`Projekt „${name}" angelegt`);
+  });
+  c.querySelector("[data-addtolist]")?.addEventListener("click", (e) => openEditSheet(null, { listId: e.currentTarget.dataset.addtolist }));
 
   updateSelectBar();
 }
@@ -500,6 +774,9 @@ function toggleSelect(id) {
 function updateSelectBar() {
   const bar = $("#selectBar");
   bar.hidden = !selectMode;
+  // v0.9.8 Bugfix: Body-Klasse für den CSS-Offset der Snackbar, damit diese die
+  // Auswahlleiste nicht verdeckt (siehe mobile.css: body.has-selectbar .snackbar).
+  document.body.classList.toggle("has-selectbar", selectMode);
   if (selectMode) {
     bar.querySelector("#selectCount").textContent = selection.size + " ausgewählt";
     // Position/Breite übernimmt .select-bar in mobile.css (left:50% +
@@ -507,6 +784,8 @@ function updateSelectBar() {
     // calc(-50% + <negativ>px) wäre ungültiges CSS und würde vom Browser verworfen.
   }
   $("#fabBtn").style.display = selectMode ? "none" : "";
+  // Settings-FAB mit ausblenden (v0.9.8): im Auswahl-Modus bleibt nur die Auswahlleiste
+  $("#settingsBtn").style.display = selectMode ? "none" : "";
 }
 $("#selCancelBtn").addEventListener("click", () => { selectMode = false; selection.clear(); updateSelectBar(); render(); });
 $("#selCheckBtn").addEventListener("click", () => {
@@ -541,11 +820,15 @@ function openEditSheet(task, preset = {}) {
   const isNew = !task;
   const t = task || {
     id: uid(), title: "", desc: "", listId: preset.listId || null, due: preset.due || null,
+    dueTime: null, time: null, remindAt: null, // v0.9.8: Erinnerungen
     priority: 0, done: false, labels: [], subtasks: [], comments: [], order: state.tasks.length,
     created: Date.now(),
   };
   const copy = JSON.parse(JSON.stringify(t));
   const dateLabel = () => copy.due ? parseISO(copy.due).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "long" }) : "Kein Datum";
+  // Erinnerungstext für den Link-Button (leer => keine Erinnerung gesetzt)
+  const remindText = () => copy.remindAt == null ? "Keine Erinnerung"
+    : (remindLabel(copy) || (copy.remindAt + " Min. vorher"));
 
   const html = `
     <div class="sheet-handle"></div>
@@ -568,6 +851,13 @@ function openEditSheet(task, preset = {}) {
         <button class="chip" data-qd="1">Morgen</button>
         <button class="chip" data-qd="7">+1 Woche</button>
         <button class="chip" data-qd="clear">Kein Datum</button>
+      </div>
+
+      <div class="edit-row"><span class="edit-ico">🕒</span>
+        <button class="link-btn" id="edTime">${escapeHtml(copy.dueTime || copy.time || "Keine Zeit")}</button>
+      </div>
+      <div class="edit-row"><span class="edit-ico">🔔</span>
+        <button class="link-btn" id="edRemind">${escapeHtml(remindText())}</button>
       </div>
 
       <div class="edit-row"><span class="edit-ico">🔁</span>
@@ -637,6 +927,32 @@ function openEditSheet(task, preset = {}) {
     copy.due = v === "clear" ? null : fmtLocal(addDays(new Date(), Number(v)));
     refreshDue();
   }));
+
+  // Uhrzeit (v0.9.8): dueTime ist die Erinnerungsbasis, `time` bleibt das
+  // Anzeige-Feld – beide werden synchron gehalten (wie Desktop).
+  sh.querySelector("#edTime").addEventListener("click", () => {
+    const input = document.createElement("input");
+    input.type = "time"; input.value = copy.dueTime || copy.time || "";
+    input.style.position = "fixed"; input.style.opacity = "0";
+    document.body.appendChild(input);
+    input.addEventListener("change", () => {
+      copy.dueTime = input.value || null;
+      copy.time = input.value || null;
+      sh.querySelector("#edTime").textContent = input.value || "Keine Zeit";
+    });
+    input.click();
+  });
+
+  // Erinnerung: Tippen zykelt durch die Optionen aus shared.js (REMIND_OPTIONS).
+  const REMIND_CYCLE = [null].concat(REMIND_OPTIONS.map(o => o.v));
+  sh.querySelector("#edRemind").addEventListener("click", () => {
+    const cur = copy.remindAt == null ? null : copy.remindAt;
+    let i = REMIND_CYCLE.indexOf(cur);
+    if (i < 0) i = 0;
+    copy.remindAt = REMIND_CYCLE[(i + 1) % REMIND_CYCLE.length];
+    sh.querySelector("#edRemind").textContent = copy.remindAt == null ? "Keine Erinnerung"
+      : (remindLabel(copy) || (copy.remindAt + " Min. vorher"));
+  });
 
   sh.querySelector("#edRepeat").addEventListener("click", async () => {
     const cur = copy.repeat;
@@ -772,6 +1088,7 @@ function openTaskSheet(id) {
         <div class="detail-item"><span class="edit-ico">📁</span><span>${list ? escapeHtml(list.icon || "") + " " + escapeHtml(list.name) : "Kein Projekt"}</span></div>
         <div class="detail-item ${overdue ? "overdue" : ""}"><span class="edit-ico">📅</span><span>${t.due ? (overdue ? "⚠ Überfällig · " : "") + parseISO(t.due).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "long" }) : "Kein Datum"}</span></div>
         ${t.repeat ? `<div class="detail-item"><span class="edit-ico">🔁</span><span>${repeatT(t.repeat)}</span></div>` : ""}
+        ${(t.remindAt != null && (t.dueTime || t.time)) ? `<div class="detail-item"><span class="edit-ico">🔔</span><span>Erinnerung · ${escapeHtml(remindLabel(t) || "")}</span></div>` : ""}
         ${pm ? `<div class="detail-item"><span class="edit-ico">🚩</span><span>${pm.t}</span></div>` : ""}
         ${(t.labels || []).length ? `<div class="detail-item"><span class="edit-ico">🏷️</span><span class="labels-pick">${t.labels.map(id => { const l = labelById(id); return l ? `<span class="pill label" style="--c:${l.color}">${escapeHtml(l.name)}</span>` : ""; }).join("")}</span></div>` : ""}
       </div>
@@ -802,12 +1119,14 @@ function openTaskSheet(id) {
 /* ---------- FAB ---------- */
 const fab = $("#fabBtn");
 fab.addEventListener("click", () => openEditSheet(null, { due: state.view === "today" ? todayStr() : null }));
+// Settings-FAB (v0.9.8): ersetzt den alten „Mehr"-Tab
+$("#settingsBtn").addEventListener("click", openSettingsSheet);
 
 /* ---------- Navigation ---------- */
 document.querySelectorAll(".nav-item").forEach(btn => {
   btn.addEventListener("click", () => {
     if (selectMode) { selectMode = false; selection.clear(); }
-    state.view = btn.dataset.nav; save();
+    state.view = btn.dataset.nav; activeFilterId = null; save();
     document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b === btn));
     render();
   });
@@ -818,12 +1137,69 @@ $("#content").addEventListener("scroll", (e) => {
   $("#appBar").classList.toggle("elevated", e.target.scrollTop > 4);
 });
 
+/* ---------- Erinnerungen (v0.9.8) ---------- */
+// Scheduler: alle 30 s + ein Check direkt beim Start (analog Desktop).
+// Wichtig (Doku): Erinnerungen feuern NUR, solange die App geöffnet ist –
+// kein Push, kein Backend, kein Service-Worker (bewusste Prototyp-Grenze).
+// Gefeierte Erinnerungen liegen in einem eigenen Storage-Key (nicht im State).
+const REMIND_FIRED_KEY = "todo-mobile-reminders-fired-v1";
+let firedReminders = loadFiredReminders(REMIND_FIRED_KEY);
+let remindTimer = null;
+
+// Browser-Benachrichtigungen verfügbar/erlaubt?
+function notifAvailable() { return typeof Notification !== "undefined"; }
+function notifPermission() { return notifAvailable() ? Notification.permission : "denied"; }
+async function requestNotifPermission() {
+  if (!notifAvailable()) return "denied";
+  if (Notification.permission !== "default") return Notification.permission;
+  try { return await Notification.requestPermission(); } catch (e) { return Notification.permission; }
+}
+
+function mobileRemindBody(task) {
+  const parts = [];
+  if (task.due) {
+    const d = parseISO(task.due);
+    parts.push(d.toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "short" }));
+    const tm = task.dueTime || task.time;
+    if (tm) parts.push(tm);
+  }
+  const rl = remindLabel(task);
+  if (rl) parts.push(rl);
+  return parts.join(" · ");
+}
+
+// Eine fällige Erinnerung ausgeben: Notification API, sonst Snackbar-Fallback.
+function fireReminder(task) {
+  const body = mobileRemindBody(task);
+  if (notifPermission() === "granted") {
+    try {
+      new Notification("⏰ " + task.title, { body: body || undefined, tag: "todo-mobile-remind-" + task.id });
+      return;
+    } catch (e) { /* z. B. iOS ohne Service-Worker → Fallback unten */ }
+  }
+  showSnackbar("⏰ " + task.title + (body ? " · " + body : ""), "Öffnen", () => openTaskSheet(task.id));
+}
+
+function tickReminders() {
+  if (state.remindersEnabled === false) return; // im Einstellungs-Sheet ausgeschaltet
+  const due = checkReminders(state.tasks, firedReminders,
+    () => saveFiredReminders(REMIND_FIRED_KEY, firedReminders));
+  due.forEach(fireReminder);
+}
+
+function startReminderScheduler() {
+  if (remindTimer) return; // nur einmal starten
+  remindTimer = setInterval(tickReminders, 30000);
+  tickReminders(); // Check direkt beim Start (überfällige Erinnerungen sofort)
+}
+
 /* ---------- Init ---------- */
 applyTheme();
 window.addEventListener("resize", () => updateSelectBar());
 const activeNav = document.querySelector(`.nav-item[data-nav="${(state.view || "today").split(":")[0]}"]`);
 if (activeNav) document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b === activeNav));
 render();
+startReminderScheduler();
 
 // ---------- Test-/Debug-Haken ----------
 // Wird von tests/headless.html benutzt (siehe Kommentar in app.js).
@@ -832,4 +1208,28 @@ window.__todo = {
   get state() { return state; },
   advance: () => advanceRecurringTasks(state, save),
   repeatT,
+  remind: {
+    tick: tickReminders,
+    fired: () => firedReminders,
+    key: REMIND_FIRED_KEY,
+    permission: notifPermission,
+    requestPermission: requestNotifPermission,
+    fire: fireReminder,
+  },
+  settings: {
+    open: openSettingsSheet,
+    close: closeSheet,
+    setTheme: (m) => { state.theme = m; save(); applyTheme(); },
+    themeMode,
+  },
+  // Gespeicherte Filter (v0.9.8): Test-/Debug-Zugriff ohne eval (CSP)
+  filters: {
+    list: () => state.filters || [],
+    add: addMobileFilter,
+    apply: applyMobileFilter,
+    del: deleteMobileFilter,
+    active: () => activeFilterId,
+    snapshot: mobileFilterSnapshot,
+    desc: mobileFilterDesc,
+  },
 };

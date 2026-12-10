@@ -96,3 +96,95 @@ function advanceRecurringTasks(state, save) {
   });
   if (changed) save();
 }
+
+// ---------- Erinnerungen (v0.9.8) ----------
+// Datenmodell pro Aufgabe:
+//   task.dueTime  = "HH:MM" | null  – Uhrzeit der Aufgabe (Basis für die Erinnerung)
+//   task.remindAt = number | null   – MINUTES vor der Uhrzeit (0 = „Zum Termin").
+//                                     null/fehlend => keine Erinnerung.
+// Gefeierte Erinnerungen liegen NICHT im State, sondern in einem eigenen
+// localStorage-Key (Desktop: "todo-reminders-fired-v1", Mobile: Analog-Key),
+// damit der State schlank bleibt. Gespeichert wird eine Liste von {id, ft}-Einträgen:
+// Eine Erinnerung feuert pro Task UND pro Feuer-Zeitpunkt genau einmal — wird die
+// Zeit später editiert, feuert sie erneut (Re-Arm).
+//
+// Wichtig (Doku): Erinnerungen feuern NUR, solange die App geöffnet ist –
+// kein Push, kein Backend, kein Service-Worker (bewusste Prototyp-Grenze).
+// Überfällige Erinnerungen (Feuer-Zeitpunkt in der Vergangenheit) werden
+// beim nächsten Check sofort ausgelöst.
+
+// Auswahl-Optionen für die Erinnerung (Minuten vor der Uhrzeit; 0 = „Zum Termin").
+const REMIND_OPTIONS = [
+  { v: 0, label: "Zum Termin" },
+  { v: 5, label: "5 Min. vorher" },
+  { v: 15, label: "15 Min. vorher" },
+  { v: 30, label: "30 Min. vorher" },
+  { v: 60, label: "1 Stunde vorher" },
+  { v: 120, label: "2 Stunden vorher" },
+  { v: 1440, label: "1 Tag vorher" },
+];
+
+// Absoluter Zeitstempel (ms) des Erinnerungsauslösers; null = keine Erinnerung.
+// Uhrzeit-Basis: task.dueTime (Editor) – Fallback auf task.time (Quick-Add/Altbestand),
+// damit auch alte Aufgaben ohne dueTime erinnerbar sind.
+function reminderFireTime(task) {
+  if (!task || task.done || !task.due) return null;
+  if (task.remindAt == null) return null;
+  const timeStr = task.dueTime || task.time;
+  if (!timeStr) return null;
+  const m = String(timeStr).match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+  if (hh > 23 || mm > 59) return null;
+  const d = parseISO(task.due);
+  d.setHours(hh, mm, 0, 0);
+  return d.getTime() - task.remindAt * 60000;
+}
+
+// Menschenlesbares Erinnerungs-Label (leer, wenn keine Erinnerung gesetzt ist).
+function remindLabel(task) {
+  if (!task || task.remindAt == null) return "";
+  if (!task.dueTime && !task.time) return "";
+  const opt = REMIND_OPTIONS.find(o => o.v === task.remindAt);
+  if (opt) return opt.label;
+  const m = task.remindAt;
+  if (m >= 1440 && m % 1440 === 0) return (m / 1440) + (m / 1440 === 1 ? " Tag" : " Tage") + " vorher";
+  if (m >= 60 && m % 60 === 0) return (m / 60) + (m / 60 === 1 ? " Stunde" : " Stunden") + " vorher";
+  return m + " Min. vorher";
+}
+
+// Gefeierte Erinnerungen aus localStorage laden ({id, ft}[]-Liste).
+function loadFiredReminders(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter(f => f && typeof f.id === "string") : [];
+  } catch (e) { return []; }
+}
+function saveFiredReminders(key, fired) {
+  try { localStorage.setItem(key, JSON.stringify(fired)); } catch (e) { /* Storage voll o. ä. */ }
+}
+
+// Welche Erinnerungen sind fällig? `fired` ist die persistente {id, ft}[]-Liste
+// (wird mutiert; nach dem Aufruf über saveFn speichern). Rückgabe: fällige Tasks.
+// Regeln:
+//   - feuert, wenn Feuer-Zeitpunkt <= jetzt, Task nicht erledigt, Erinnerung gesetzt
+//   - genau einmal pro (Task, Feuer-Zeitpunkt); nach Zeit-Edit erneut (Re-Arm)
+//   - Einträge gelöschter Tasks (oder Tasks ohne Erinnerung) werden weggeräumt
+function checkReminders(tasks, fired, saveFn) {
+  const now = Date.now();
+  const due = [];
+  tasks.forEach(t => {
+    const ft = reminderFireTime(t);
+    if (ft == null || ft > now) return;
+    if (fired.some(f => f.id === t.id && f.ft === ft)) return;
+    due.push(t);
+    fired.push({ id: t.id, ft });
+  });
+  const liveIds = new Set(tasks.map(t => t.id));
+  for (let i = fired.length - 1; i >= 0; i--) {
+    if (!liveIds.has(fired[i].id)) fired.splice(i, 1);
+  }
+  if (due.length && saveFn) saveFn();
+  return due;
+}

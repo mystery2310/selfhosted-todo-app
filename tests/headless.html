@@ -255,12 +255,14 @@ async function run() {
     return (okAfter && snackShown && !!undoBtn && okUndo) ||
       JSON.stringify({ before, after, restored, snackShown, hasUndo: !!undoBtn, nextDue });
   });
-  await t("Mobile: App-Dialog (Demo-Reset) öffnet, Abbrechen schließt", async () => {
+  await t("Mobile: Einstellungen-Sheet → App-Dialog (Demo-Reset) öffnet, Abbrechen schließt", async () => {
     const d = wm.document;
-    d.querySelector('.nav-item[data-nav="more"]').click();
-    await sleep(60);
-    const reset = d.querySelector("#moreReset");
-    if (!reset) return "moreReset nicht gefunden";
+    // v0.9.8: Der „Mehr"-Tab entfällt – Einstellungen laufen über den ⚙️-Button
+    // (FAB links unten) → MD3-Bottom-Sheet.
+    d.getElementById("settingsBtn").click();
+    await sleep(120);
+    const reset = d.querySelector("#setReset");
+    if (!reset) return "setReset nicht gefunden (Sheet offen: " + !d.getElementById("sheetOverlay").hidden + ")";
     reset.click();
     await sleep(80);
     const ov = d.querySelector(".app-dialog-overlay");
@@ -269,6 +271,9 @@ async function run() {
     ov.querySelector('[data-dlg="cancel"]').click();
     await sleep(280);
     const gone = !d.querySelector(".app-dialog-overlay");
+    const sheet = d.querySelector("#sheet [data-close]");
+    if (sheet) sheet.click();
+    await sleep(300);
     d.querySelector('.nav-item[data-nav="today"]').click();
     await sleep(60);
     return (gone && /zurücksetzen/i.test(title)) || "gone=" + gone + " title=" + title;
