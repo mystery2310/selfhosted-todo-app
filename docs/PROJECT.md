@@ -10,11 +10,11 @@
 
 ---
 
-## 🚀 Aktueller Stand (09.12.2026)
+## 🚀 Aktueller Stand (10.12.2026)
 
 | Bereich | Status |
 |---|---|
-| UI-Prototyp | **v0.9.7** – Fix-Release (Fehlerübersicht 09.12.), alle Features unten, live auf GitHub Pages |
+| UI-Prototyp | **v0.9.7** – Fix-Release (Fehlerübersicht 09.12. + Code-Review-Fixes 10.12.), alle Features unten, live auf GitHub Pages |
 | Architektur | ✅ Nachbesserungen 09.12.: `web/shared.js` (gemeinsame Kernlogik), Headless-Tests im Repo (`tests/run.sh`), CSP, Boot-Race-Schutz, Versionsskript – Details in ARCHITEKTUR.md §8 |
 | Repo | mystery2310/selfhosted-todo-app, Branch `main`, README & Beschreibung aktuell |
 | Backend/API | ⏳ Chat #1 – noch nicht gestartet |
@@ -90,6 +90,7 @@ React+Vite+Tailwind · Node/Express · SQLite (better-sqlite3/Drizzle) · JWT+bc
 
 | Datum | Änderung |
 |---|---|
+| 10.12.2026 | Code-Review-Fixes (v0.9.7): Desktop-Footer nicht mehr statisch „v0.8.3" (jetzt v0.9.7) und toter Fallback `v0.8.2` in `app.js` entfernt; Mobile: ungültige Inline-Transform der Auswahlleiste (`calc(-50% + negativpx)` = ungültiges CSS, wurde vom Browser verworfen) durch reine CSS-Zentrierung ersetzt; Bearbeiten-Speichern abgesichert (Task zwischenzeitlich gelöscht → TypeError); Export-Object-URL verzögert revoked (Download läuft sicher an) |
 | 09.12.2026 | Quick-Add-Datumserweiterung (v0.9.7): explizite Daten (`15.12.`, `15.12.26`, optional `am`/`vom`; ohne Jahr → dieses Jahr, liegt es zurück → nächstes Jahr), relative Daten (`in 3 taggen`, `in 2 wochen`, `+2`, `nächsten Montag`); Parser-Robustheit: `Taggen` (Doppel-g) wird auch als Wiederholung erkannt, ungültige Zeiten/Daten (`31.02.`, `99:99`) verschwinden nicht mehr still aus dem Titel; +11 Tests (36/36 grün) |
 | 09.12.2026 | AppImage-Build mitgebaut: `scripts/build-appimage.sh` (lokal, → `releases/`) + `.github/workflows/release.yml` (bei jedem `v*`-Tag automatisch: Rust-Tests → AppImage → GitHub-Release); Doku + bump-version.sh entsprechend aktualisiert |
 | 09.12.2026 | Architektur-Nachbesserungen: gemeinsame Kernlogik in `web/shared.js` (Desktop+Mobile); Bugfixes `advanceRecurringTasks` (JS+Rust: Datum wurde nie auf heute/zukunft gezogen) und Rust `next_due` weekly (49-Tage-statt-7-Tage-Bug) + Subtask-Erbe bei Wiederholung; Boot-Race-Schutz (Lade-Overlay); CSP in beiden Prototypen + Tauri-Config; Headless-Tests im Repo (`tests/run.sh`: 25 UI + 6 Rust-Tests); `scripts/bump-version.sh` gegen Versions-Drift; Doku-Drift bereinigt |

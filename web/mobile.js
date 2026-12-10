@@ -483,7 +483,8 @@ function exportJSON() {
   a.href = URL.createObjectURL(blob);
   a.download = "todo-mobile-export.json";
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Revocation verzögert, damit der Download sicher anläuft
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   showSnackbar("Export gestartet ⬇️");
 }
 
@@ -501,11 +502,9 @@ function updateSelectBar() {
   bar.hidden = !selectMode;
   if (selectMode) {
     bar.querySelector("#selectCount").textContent = selection.size + " ausgewählt";
-    // Actionsleiste über der Bottom-Nav, in der 480px-App-Spalte zentriert
-    bar.style.left = "50%";
-    bar.style.right = "auto";
-    bar.style.transform = `translateX(calc(-50% + ${Math.min(0, window.innerWidth - 480) / 2}px))`;
-    bar.style.maxWidth = Math.min(480, window.innerWidth - 24) + "px";
+    // Position/Breite übernimmt .select-bar in mobile.css (left:50% +
+    // translateX(-50%); max-width: min(480px, 100%-24px)). Kein Inline-Transform:
+    // calc(-50% + <negativ>px) wäre ungültiges CSS und würde vom Browser verworfen.
   }
   $("#fabBtn").style.display = selectMode ? "none" : "";
 }
@@ -739,7 +738,9 @@ function openEditSheet(task, preset = {}) {
       if (!copy.created) copy.created = Date.now();
       state.tasks.push(copy);
     } else {
-      Object.assign(findTask(copy.id), copy);
+      // Absicherung: Task könnte zwischenzeitlich gelöscht worden sein
+      const existing = findTask(copy.id);
+      if (existing) Object.assign(existing, copy);
     }
     save(); closeSheet(); render();
     showSnackbar(isNew ? "➕ Aufgabe erstellt" : "💾 Gespeichert");

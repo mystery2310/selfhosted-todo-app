@@ -436,7 +436,8 @@ function clearSelection() {
 
 function setVersion() {
   const f = document.querySelector("aside footer");
-  if (f) f.innerHTML = "Prototyp " + (window.APP_VERSION || "v0.8.2") + "<br>Daten: " + (window.todoBackend === "sqlite" ? "SQLite (Tauri)" : "localStorage");
+  // APP_VERSION ist immer zu Dateianfang gesetzt (Zeile 4) – kein veralteter Fallback nötig
+  if (f) f.innerHTML = "Prototyp " + window.APP_VERSION + "<br>Daten: " + (window.todoBackend === "sqlite" ? "SQLite (Tauri)" : "localStorage");
 }
 
 function renderSidebar() {
